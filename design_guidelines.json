@@ -1,0 +1,182 @@
+{
+  "theme": {
+    "mode": "dark_and_light",
+    "primary_mode": "dark",
+    "archetype": "Jewel & Luxury + Performance Pro",
+    "description": "Premium finance dashboard style for private lenders. Trustworthy, clean, high-contrast, data-first. Deep navy backgrounds with emerald functional actions and subtle gold premium accents."
+  },
+  "colors": {
+    "dark": {
+      "background": "#0B1120",
+      "surface": "#141C2F",
+      "surface_elevated": "#1E293B",
+      "primary": "#10B981", 
+      "primary_hover": "#059669",
+      "accent_gold": "#FBBF24",
+      "text_primary": "#F8FAFC",
+      "text_secondary": "#94A3B8",
+      "border": "#1E293B",
+      "status": {
+        "active": "#10B981",
+        "due_today": "#F59E0B",
+        "overdue": "#E11D48",
+        "settled": "#64748B",
+        "blacklisted": "#7F1D1D"
+      }
+    },
+    "light": {
+      "background": "#F8FAFC",
+      "surface": "#FFFFFF",
+      "surface_elevated": "#F1F5F9",
+      "primary": "#059669",
+      "primary_hover": "#047857",
+      "accent_gold": "#D97706",
+      "text_primary": "#0F172A",
+      "text_secondary": "#64748B",
+      "border": "#E2E8F0",
+      "status": {
+        "active": "#059669",
+        "due_today": "#D97706",
+        "overdue": "#BE123C",
+        "settled": "#94A3B8",
+        "blacklisted": "#7F1D1D"
+      }
+    }
+  },
+  "typography": {
+    "fonts": {
+      "heading": "Plus Jakarta Sans, sans-serif",
+      "body": "Plus Jakarta Sans, sans-serif",
+      "tabular": "JetBrains Mono, monospace"
+    },
+    "scale": {
+      "h1": {
+        "size": "32px",
+        "weight": "700",
+        "tracking": "-1px",
+        "lineHeight": "40px"
+      },
+      "h2": {
+        "size": "24px",
+        "weight": "700",
+        "tracking": "-0.5px",
+        "lineHeight": "32px"
+      },
+      "h3": {
+        "size": "18px",
+        "weight": "600",
+        "tracking": "0px",
+        "lineHeight": "28px"
+      },
+      "body": {
+        "size": "14px",
+        "weight": "400",
+        "tracking": "0px",
+        "lineHeight": "20px"
+      },
+      "currency_large": {
+        "size": "40px",
+        "weight": "700",
+        "tracking": "-2px",
+        "lineHeight": "48px",
+        "fontFamily": "JetBrains Mono"
+      },
+      "currency_medium": {
+        "size": "20px",
+        "weight": "600",
+        "tracking": "-0.5px",
+        "lineHeight": "28px",
+        "fontFamily": "JetBrains Mono"
+      },
+      "label": {
+        "size": "12px",
+        "weight": "500",
+        "tracking": "0.5px",
+        "lineHeight": "16px",
+        "textTransform": "uppercase"
+      }
+    }
+  },
+  "spacing_and_layout": {
+    "base_unit": 8,
+    "screen_padding": 24,
+    "card_padding": 20,
+    "card_border_radius": 24,
+    "button_border_radius": 16,
+    "input_border_radius": 12,
+    "gap_small": 8,
+    "gap_medium": 16,
+    "gap_large": 24,
+    "gap_xl": 32,
+    "bottom_tab_height": 80
+  },
+  "components": {
+    "kpi_card": {
+      "style": "Dark surface with subtle border, no heavy drop shadows in dark mode. Large tabular currency text.",
+      "layout": "Vertical stack: Label (text_secondary, 12px) -> Value (currency_large, primary/text_primary) -> Trend (+/- % in emerald/crimson)."
+    },
+    "list_row": {
+      "style": "Clean, border-bottom separator, chevron on right.",
+      "layout": "Row: Avatar (40x40, rounded-full) -> V-Stack(Name, Date) -> Spacer -> V-Stack(Amount in Tabular, Status Badge)."
+    },
+    "status_badge": {
+      "style": "Rounded pill (radius: 999px), padding horizontal 12px, vertical 4px.",
+      "text": "Uppercase, 10px, bold tracking-wide.",
+      "colors": "15% opacity of status color for background, 100% opacity for text."
+    },
+    "fab_button": {
+      "style": "Floating Action Button. Positioned bottom right (above tab bar).",
+      "appearance": "Emerald background, white icon, subtle shadow, rounded-full, 56x56 dimensions."
+    },
+    "bottom_tabs": {
+      "style": "Glassmorphism/solid depending on mode.",
+      "dark_mode": "Solid deep navy (#0B1120) with top border (#1E293B).",
+      "active_tint": "Emerald (#10B981)",
+      "inactive_tint": "#64748B"
+    },
+    "forms": {
+      "input": "Label outside. Input field background surface_elevated, border transparent (focused: emerald border).",
+      "select": "Same as input, with chevron right."
+    }
+  },
+  "icons": {
+    "library": "@expo/vector-icons (Feather or Ionicons)",
+    "stroke_width": 2,
+    "usage": "Use consistent stroke weight. Avoid filled icons except for active bottom tab."
+  },
+  "motion_and_interactions": {
+    "button_press": "Scale down to 0.95 on press-in, spring back on release (use Reanimated or React Native Animated).",
+    "screen_transition": "Slide from right for navigation.",
+    "list_mount": "Staggered fade and slide up for list items on first load."
+  },
+  "media_and_images": {
+    "empty_states": [
+      {
+        "category": "onboarding_security",
+        "url": "https://static.prod-images.emergentagent.com/jobs/baff8fc0-9030-46ea-9d34-755fb9757d98/images/18bda6e5c9d1ceafdf9460751e21112305f2632c1ac0132e9472793d22531bd7.png",
+        "description": "Premium 3D vault dial for PIN lock screen / biometric auth screen."
+      },
+      {
+        "category": "empty_customers",
+        "url": "https://static.prod-images.emergentagent.com/jobs/baff8fc0-9030-46ea-9d34-755fb9757d98/images/b09bc43d8dfa23522383b17a5baed9af169dcf7045f8eb371bb0a6e06486ef1c.png",
+        "description": "Empty notebook with gold coin for empty customers list state."
+      },
+      {
+        "category": "empty_due",
+        "url": "https://static.prod-images.emergentagent.com/jobs/baff8fc0-9030-46ea-9d34-755fb9757d98/images/64478b969bea119529848ac6fc52f5c51780f1679f6c454ffe98821a2526bb53.png",
+        "description": "Floating calendar for empty due today / upcoming list state."
+      }
+    ]
+  },
+  "testing": {
+    "rules": "All interactive elements MUST include testID attribute (React Native equivalent of data-testid). Use kebab-case and role-based naming (e.g. testID='add-customer-button')."
+  },
+  "instructions_to_main_agent": [
+    "Use StyleSheet for React Native, do not assume Tailwind is present unless NativeWind is used. Translate these design tokens to standard React Native styling.",
+    "Ensure all currency amounts use the defined tabular font (JetBrains Mono or similar included in Expo) to align digits correctly. Default currency is LKR (₨).",
+    "For the dashboard, the top total lent amount should be the focal point (using currency_large).",
+    "Apply testID to all buttons, touchables, inputs, and list items.",
+    "For Dark Mode, use the pure solid hex codes provided (no muddy CSS gradients). Use Emerald strictly for primary actions, success states, and the FAB.",
+    "Ensure the PIN lock screen uses the 'onboarding_security' image as a premium visual backdrop or header illustration."
+  ]
+}

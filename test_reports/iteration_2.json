@@ -1,0 +1,28 @@
+{
+  "summary": "Iteration 2 frontend testing for LendBook (Expo RN web preview). Verified 3 new features (notification toggle/reschedule, agreement photo, import backup) and existing flows. Discovered & fixed a CRITICAL runtime crash on /loan/new where state hooks for agreementPhoto + pickAgreementPhoto function were never declared (ReferenceError), plus a defensive crash when settings.defaultInterestType was undefined on first render. After fix, all 10 review checks PASS.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Review the defensive fallbacks added in /app/frontend/app/loan/new.tsx (lines 27-28). Consider gating routes on AppState `ready` flag in _layout to avoid rendering screens before settings have loaded.",
+    "On web, expo-notifications shows a non-fatal console warning ('Listening to push token changes is not yet fully supported on web'). Expected; safe to ignore."
+  ],
+  "critical_code_review_comments": [
+    "In an earlier version of /app/frontend/app/loan/new.tsx the state `agreementPhoto` and handler `pickAgreementPhoto` were referenced in JSX but never declared, causing a runtime ReferenceError that fully blocked the New Loan screen (red error overlay). I added both. Main agent should verify the implementation matches intended UX.",
+    "useState initialisers in /app/frontend/app/loan/new.tsx were unguarded against settings being `{}` on first render (AppStateProvider initialises settings as empty object before async load). Added `??` fallbacks for defaultInterestRate (10), defaultInterestType ('monthly')."
+  ],
+  "updated_files": [
+    "/app/frontend/app/loan/new.tsx (added agreementPhoto state, pickAgreementPhoto handler, defensive defaults for rate/interestType)"
+  ],
+  "success_rate": {"backend": "n/a", "frontend": "100%"},
+  "seed_data_creation": "Used built-in seed data (4 active loans, total ₨305,000, Ranjith overdue). localStorage cleared before run.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "PIN entry uses two TextInput boxes (auto-advance) on the setup screen, but a custom keypad with testID `pin-key-{n}` on the unlock screen. Direct page.goto to deep routes will trigger /lock screen because `unlocked` state is in-memory only and resets on hard reload. Always navigate via in-app taps (e.g., 'Add Loan' quick action) after onboarding. Bottom tabs are best clicked by visible text 'Due'/'Reports'/'Settings' using .last selector. expo-notifications API works in the web preview (permission may auto-grant) — toggling 'set-notifications' and tapping 'reschedule-now' do not crash. File picker for 'import-backup' and image picker for 'loan-pick-agreement' open native file chooser; cancel is fine.",
+  "rca_of_issue": "Root cause of New Loan crash: file `/app/frontend/app/loan/new.tsx` had `agreementPhoto` (state) and `pickAgreementPhoto` (handler) referenced in JSX (lines 71, 153, 164-165) but never declared in the component body. Additionally, AppStateProvider initializes settings as `{} as AppSettings`, so on the very first render (or any hard reload that mounts the route before settings finish loading) `settings.defaultInterestType` is `undefined`, and the line `interestType.replace(/ly$/, ...)` (FormField hint) threw 'Cannot read properties of undefined (reading replace)'. Mitigation applied: declared the missing state + handler, and added `?? 10` / `?? 'monthly'` fallbacks in the useState initialisers. Verified manually by completing onboarding -> Add Loan -> agreement picker opens; no console errors; all other flows green."
+}

@@ -1,0 +1,195 @@
+import React, { useState } from "react";
+import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Alert, Pressable } from "react-native";
+import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
+import { router, useLocalSearchParams } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useTheme } from "@/src/theme";
+import { useApp } from "@/src/state/AppState";
+import { db } from "@/src/db/store";
+import { InterestType, Loan, RepaymentMethod } from "@/src/db/models";
+import { ScreenHeader } from "@/src/components/ScreenHeader";
+import { FormField } from "@/src/components/FormField";
+import { PrimaryButton } from "@/src/components/PrimaryButton";
+import { SegmentedControl } from "@/src/components/SegmentedControl";
+import { CustomerSelector } from "@/src/components/CustomerSelector";
+
+function uid() {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
+
+export default function NewLoan() {
+  const theme = useTheme();
+  const params = useLocalSearchParams<{ customerId?: string }>();
+  const { customers, refresh, settings } = useApp();
+
+  const [customerId, setCustomerId] = useState<string | undefined>(params.customerId);
+  const [principal, setPrincipal] = useState("");
+  const [rate, setRate] = useState(String(settings.defaultInterestRate ?? 10));
+  const [interestType, setInterestType] = useState<InterestType>(settings.defaultInterestType ?? "monthly");
+  const [customDays, setCustomDays] = useState(String(settings.defaultCustomDays ?? 15));
+  const [repay, setRepay] = useState<RepaymentMethod>("interest_only");
+  const [duration, setDuration] = useState("90");
+  const [graceDays, setGraceDays] = useState("3");
+  const [penaltyRate, setPenaltyRate] = useState("2");
+  const [agreementNote, setAgreementNote] = useState("");
+  const [agreementPhoto, setAgreementPhoto] = useState<string | undefined>(undefined);
+  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
+
+
+  async function pickAgreementPhoto() {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted && Platform.OS !== "web") {
+        Alert.alert("Permission denied", "Allow photo access to attach an agreement image.");
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.7,
+        base64: false,
+      });
+      if (!res.canceled && res.assets?.[0]) {
+        setAgreementPhoto(res.assets[0].uri);
+      }
+    } catch {
+      // No-op on web if picker not available
+    }
+  }
+
+  async function save() {
+    if (!customerId) {
+      Alert.alert("Select customer", "Please choose a customer for this loan.");
+      return;
+    }
+    const p = parseFloat(principal);
+    if (!p || p <= 0) {
+      Alert.alert("Invalid amount", "Enter a valid loan amount");
+      return;
+    }
+    const start = new Date(startDate);
+    if (isNaN(+start)) {
+      Alert.alert("Invalid date", "Please enter YYYY-MM-DD");
+      return;
+    }
+    const dur = parseInt(duration, 10) || 90;
+    const due = new Date(start);
+    due.setDate(due.getDate() + dur);
+    const loan: Loan = {
+      id: `loan-${uid()}`,
+      customerId,
+      principal: p,
+      startDate: start.toISOString(),
+      interestRate: parseFloat(rate) || 0,
+      interestType,
+      customDays: interestType === "custom" ? parseInt(customDays, 10) || 15 : undefined,
+      repaymentMethod: repay,
+      durationDays: dur,
+      dueDate: due.toISOString(),
+      graceDays: parseInt(graceDays, 10) || 0,
+      penaltyRate: parseFloat(penaltyRate) || 0,
+      agreementNote: agreementNote.trim() || undefined,
+      agreementPhoto,
+      status: "active",
+      createdAt: new Date().toISOString(),
+    };
+    await db.saveLoan(loan);
+    await refresh();
+    router.replace(`/loan/${loan.id}`);
+  }
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <ScreenHeader title="New loan" onBack={() => router.back()} />
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
+        <CustomerSelector
+          customers={customers}
+          selectedId={customerId}
+          onSelect={setCustomerId}
+        />
+
+        <FormField label="Loan amount" value={principal} onChangeText={setPrincipal} keyboardType="decimal-pad" placeholder="0.00" testID="loan-principal" />
+        <FormField label="Start date (YYYY-MM-DD)" value={startDate} onChangeText={setStartDate} testID="loan-start" />
+        <FormField label="Interest rate (%)" value={rate} onChangeText={setRate} keyboardType="decimal-pad" hint={`Per ${interestType === "custom" ? `${customDays || 0} days` : interestType.replace(/ly$/, " period")}`} testID="loan-rate" />
+
+        <Text style={styles.label}>Interest cycle</Text>
+        <SegmentedControl<InterestType>
+          value={interestType}
+          onChange={setInterestType}
+          testID="loan-cycle"
+          options={[
+            { value: "daily", label: "Daily" },
+            { value: "weekly", label: "Weekly" },
+            { value: "monthly", label: "Monthly" },
+            { value: "custom", label: "Custom" },
+          ]}
+        />
+        {interestType === "custom" ? (
+          <FormField label="Cycle days" value={customDays} onChangeText={setCustomDays} keyboardType="number-pad" testID="loan-customdays" />
+        ) : null}
+
+        <Text style={styles.label}>Repayment method</Text>
+        <SegmentedControl<RepaymentMethod>
+          value={repay}
+          onChange={setRepay}
+          testID="loan-repay"
+          options={[
+            { value: "interest_only", label: "Interest only" },
+            { value: "interest_plus_capital", label: "Interest + Capital" },
+            { value: "full_settlement", label: "Full settlement" },
+          ]}
+        />
+
+        <FormField label="Duration (days)" value={duration} onChangeText={setDuration} keyboardType="number-pad" testID="loan-duration" />
+        <FormField label="Grace days" value={graceDays} onChangeText={setGraceDays} keyboardType="number-pad" testID="loan-grace" />
+        <FormField label="Penalty rate (% per cycle)" value={penaltyRate} onChangeText={setPenaltyRate} keyboardType="decimal-pad" testID="loan-penalty" />
+        <FormField label="Agreement note" value={agreementNote} onChangeText={setAgreementNote} multiline numberOfLines={3} testID="loan-agreement" />
+
+        <Text style={styles.label}>Agreement photo (optional)</Text>
+        <Pressable
+          onPress={pickAgreementPhoto}
+          testID="loan-pick-agreement"
+          style={({ pressed }) => [
+            styles.agreementBox,
+            {
+              backgroundColor: theme.colors.surfaceElevated,
+              borderColor: theme.colors.border,
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            },
+          ]}
+        >
+          {agreementPhoto ? (
+            <Image source={{ uri: agreementPhoto }} style={{ width: "100%", height: 160, borderRadius: 12 }} contentFit="cover" />
+          ) : (
+            <View style={{ alignItems: "center", paddingVertical: 24 }}>
+              <Ionicons name="document-attach-outline" size={28} color={theme.colors.textMuted} />
+              <Text style={{ color: theme.colors.textMuted, marginTop: 8, fontFamily: theme.fonts.body, fontSize: 13 }}>
+                Tap to attach agreement / promissory note photo
+              </Text>
+            </View>
+          )}
+        </Pressable>
+
+        <PrimaryButton title="Create loan" icon="checkmark" onPress={save} testID="save-loan" />
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  label: {
+    color: "#94A3B8",
+    fontSize: 11,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    marginBottom: 8,
+    fontFamily: "PlusJakartaSans_500Medium",
+  },
+  agreementBox: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    padding: 8,
+    marginBottom: 16,
+  },
+});

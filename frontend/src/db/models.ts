@@ -82,3 +82,151 @@ export const DEFAULT_SETTINGS: AppSettings = {
   onboardingDone: false,
   seeded: false,
 };
+
+// --- NEW LIABILITY MODELS ---
+
+export type LenderStatus = "active" | "completed";
+
+export interface Lender {
+  id: string;
+  name: string;
+  phone: string;
+  nic?: string;
+  address?: string;
+  photo?: string; // base64
+  notes?: string;
+  relationshipType: "friend" | "bank" | "family" | "other";
+  riskLevel: "low" | "medium" | "high";
+  status: LenderStatus;
+  createdAt: string;
+  deleted?: boolean;
+}
+
+export type BorrowedInterestType = "no_interest" | "daily" | "weekly" | "monthly" | "custom";
+export type BorrowedRepaymentMethod = "interest_only" | "capital_repayment" | "interest_plus_capital" | "full_settlement";
+export type BorrowedStatus = "active" | "due_today" | "overdue" | "partially_paid" | "settled" | "written_off";
+
+export interface BorrowedMoney {
+  id: string;
+  lenderId: string;
+  amount: number;
+  startDate: string; // ISO
+  interestEnabled: boolean;
+  interestRate: number; // percent per cycle
+  interestType: BorrowedInterestType;
+  customDays?: number; // for custom
+  repaymentMethod: BorrowedRepaymentMethod;
+  dueDate?: string;
+  reminderDate?: string;
+  agreementNote?: string;
+  agreementPhoto?: string; // base64
+  status: BorrowedStatus;
+  createdAt: string;
+  deleted?: boolean;
+}
+
+export type BorrowedPaymentType = "interest" | "capital" | "penalty" | "full_settlement";
+
+export interface BorrowedPayment {
+  id: string;
+  borrowedId: string;
+  lenderId: string;
+  amount: number;
+  type: BorrowedPaymentType;
+  date: string; // ISO
+  note?: string;
+  receiptPhoto?: string; // base64
+  createdAt: string;
+  deleted?: boolean;
+}
+
+// --- FAMILY MONEY MODELS ---
+export type FamilyMemberStatus = "active" | "cleared" | "long_term" | "written_off";
+
+export interface FamilyMember {
+  id: string;
+  name: string;
+  phone: string;
+  relationship: string;
+  address?: string;
+  photo?: string; // base64
+  notes?: string;
+  status: FamilyMemberStatus;
+  createdAt: string;
+  deleted?: boolean;
+}
+
+export type FamilyMoneyStatus = "active" | "cleared" | "written_off";
+
+export interface FamilyMoneyRecord {
+  id: string;
+  familyMemberId: string;
+  amount: number;
+  givenDate: string; // ISO
+  reason: string;
+  expectedReturnDate?: string; // ISO
+  interestEnabled: boolean;
+  interestRate?: number; // percent per cycle
+  repaymentCycle?: "daily" | "weekly" | "monthly" | "custom" | "no_interest";
+  customDays?: number;
+  paymentPriority: "low" | "medium" | "high";
+  attachmentPhoto?: string; // base64
+  notes?: string;
+  isGift: boolean;
+  status: FamilyMoneyStatus;
+  createdAt: string;
+  deleted?: boolean;
+}
+
+export type FamilyPaymentType = "partial" | "settlement";
+
+export interface FamilyPayment {
+  id: string;
+  familyMoneyRecordId: string;
+  familyMemberId: string;
+  amount: number;
+  date: string; // ISO
+  type: FamilyPaymentType;
+  note?: string;
+  createdAt: string;
+  deleted?: boolean;
+}
+
+// --- ASSETS AND NET WORTH MODELS ---
+export type AssetType =
+  | "cash_in_hand"
+  | "bank_balance"
+  | "gold"
+  | "vehicle"
+  | "property"
+  | "business_stock"
+  | "electronics"
+  | "investment"
+  | "other";
+
+export interface AssetValueHistory {
+  id: string;
+  value: number;
+  date: string; // ISO
+  note?: string;
+}
+
+export interface Asset {
+  id: string;
+  name: string;
+  type: AssetType;
+  currentValue: number;
+  purchaseValue: number;
+  purchaseDate: string; // ISO
+  location?: string;
+  ownershipStatus: "owned" | "financed" | "leased" | "other";
+  notes?: string;
+  attachmentPhoto?: string; // base64
+  valueUpdatedDate: string; // ISO
+  appreciationDepreciationNote?: string;
+  valueHistory: AssetValueHistory[];
+  createdAt: string;
+  deleted?: boolean;
+}
+
+

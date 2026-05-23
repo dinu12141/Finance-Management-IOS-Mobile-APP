@@ -1,16 +1,19 @@
 import React from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "@/src/theme";
+import { Ionicons } from "@expo/vector-icons";
 
 export function EmptyState({
   title,
   subtitle,
   image,
+  icon,
   testID,
 }: {
   title: string;
   subtitle?: string;
   image?: string;
+  icon?: string;
   testID?: string;
 }) {
   const theme = useTheme();
@@ -18,6 +21,8 @@ export function EmptyState({
     <View testID={testID} style={styles.wrap}>
       {image ? (
         <Image source={{ uri: image }} style={styles.img} resizeMode="contain" />
+      ) : icon ? (
+        <Ionicons name={icon as any} size={64} color={theme.colors.textMuted} style={{ marginBottom: 16 }} />
       ) : null}
       <Text style={[styles.title, { color: theme.colors.textPrimary, fontFamily: theme.fonts.heading }]}>
         {title}

@@ -6,21 +6,43 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
 import { computeDashboard } from "@/src/services/reports";
+import { computeBorrowedDashboard } from "@/src/services/borrowedInterest";
 import { KpiCard } from "@/src/components/KpiCard";
 import { Currency } from "@/src/components/Currency";
 import { ProfitChart } from "@/src/components/ProfitChart";
 import { CustomerRow } from "@/src/components/CustomerRow";
+import { computeNetWorth } from "@/src/services/netWorthService";
 
 export default function Dashboard() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { customers, loans, payments, settings, refresh } = useApp();
+  const { customers, loans, payments, borrowed, borrowedPayments, assets, familyMoney, familyPayments, settings, refresh } = useApp();
   const [refreshing, setRefreshing] = React.useState(false);
 
   const metrics = useMemo(
     () => computeDashboard(customers, loans, payments),
     [customers, loans, payments],
   );
+
+  const bMetrics = useMemo(
+    () => computeBorrowedDashboard(borrowed, borrowedPayments),
+    [borrowed, borrowedPayments],
+  );
+
+  const netProfit = useMemo(
+    () => metrics.totalCollectedInterest - bMetrics.totalInterestExpense,
+    [metrics.totalCollectedInterest, bMetrics.totalInterestExpense],
+  );
+
+  const netCashPosition = useMemo(
+    () => metrics.totalLent - bMetrics.totalBorrowed,
+    [metrics.totalLent, bMetrics.totalBorrowed],
+  );
+
+  const netWorthVal = useMemo(() => {
+    const netDetails = computeNetWorth(assets, loans, payments, borrowed, borrowedPayments, familyMoney, familyPayments);
+    return netDetails.netWorth;
+  }, [assets, loans, payments, borrowed, borrowedPayments, familyMoney, familyPayments]);
 
   const overdueLoans = useMemo(() => {
     return loans
@@ -44,10 +66,10 @@ export default function Dashboard() {
   }
 
   const quickActions = [
-    { label: "Add Customer", icon: "person-add" as const, onPress: () => router.push("/customer/new") },
-    { label: "Add Loan", icon: "cash" as const, onPress: () => router.push("/loan/new") },
-    { label: "Collect", icon: "wallet" as const, onPress: () => router.push("/payment/new") },
-    { label: "Due Today", icon: "calendar" as const, onPress: () => router.push("/(tabs)/due") },
+    { label: "Add Customer", icon: "person-add" as const, onPress: () => router.push("/customer/new"), color: theme.colors.primary },
+    { label: "Add Loan", icon: "trending-up" as const, onPress: () => router.push("/loan/new"), color: theme.colors.primary },
+    { label: "Collect", icon: "wallet" as const, onPress: () => router.push("/payment/new"), color: theme.colors.accentGold },
+    { label: "Borrow", icon: "trending-down" as const, onPress: () => router.push("/borrowed/new"), color: theme.colors.danger },
   ];
 
   return (
@@ -67,27 +89,91 @@ export default function Dashboard() {
         </Text>
       </View>
 
-      {/* Hero — Total Lent */}
+      {/* Net Worth Banner */}
+      <Pressable
+        onPress={() => router.push("/(tabs)/assets")}
+        style={({ pressed }) => [
+          {
+            marginHorizontal: 20,
+            marginBottom: 16,
+            padding: 16,
+            borderRadius: 16,
+            backgroundColor: "#D97706",
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+            opacity: pressed ? 0.9 : 1,
+          }
+        ]}
+        testID="net-worth-banner"
+      >
+        <View>
+          <Text style={{ color: "#FEF3C7", fontFamily: theme.fonts.medium, fontSize: 11, letterSpacing: 0.5 }}>
+            ESTIMATED NET WORTH
+          </Text>
+          <Text style={{ color: "#FFF", fontFamily: theme.fonts.heading, fontSize: 20, marginTop: 4 }}>
+            <Currency amount={netWorthVal} symbol={settings.currency} />
+          </Text>
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <Text style={{ color: "#FEF3C7", fontFamily: theme.fonts.medium, fontSize: 12 }}>
+            Manage Assets
+          </Text>
+          <Ionicons name="chevron-forward" size={16} color="#FEF3C7" />
+        </View>
+      </Pressable>
+
+      {/* Net Position Hero */}
       <View style={{ paddingHorizontal: 20 }}>
-        <View
-          style={[
-            styles.hero,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
-            },
-          ]}
-        >
-          <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase" }}>
-            Total Money Lent
-          </Text>
-          <View style={{ marginTop: 8, marginBottom: 16 }}>
-            <Currency amount={metrics.totalLent} size="xl" color={theme.colors.textPrimary} symbol={settings.currency} />
+        <View style={[styles.hero, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+          {/* Top row: Money Lent vs Money Borrowed */}
+          <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 16 }}>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.primary, marginRight: 6 }} />
+                <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.medium, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.6 }}>
+                  Money Lent
+                </Text>
+              </View>
+              <Currency amount={metrics.totalLent} size="lg" color={theme.colors.primary} symbol={settings.currency} />
+            </View>
+            <View style={{ flex: 1, alignItems: "flex-end" }}>
+              <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.danger, marginRight: 6 }} />
+                <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.medium, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.6 }}>
+                  Money Borrowed
+                </Text>
+              </View>
+              <Currency amount={bMetrics.totalBorrowed} size="lg" color={theme.colors.danger} symbol={settings.currency} />
+            </View>
           </View>
-          <ProfitChart data={metrics.monthlyTrend} height={120} />
-          <Text style={{ color: theme.colors.textMuted, fontSize: 11, marginTop: 6, fontFamily: theme.fonts.body }}>
-            Interest income — last 6 months
-          </Text>
+
+          {/* Divider */}
+          <View style={{ height: 1, backgroundColor: theme.colors.border, marginBottom: 16 }} />
+
+          {/* Net Profit & Cash Position */}
+          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.medium, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 4 }}>
+                Net Interest Profit
+              </Text>
+              <Currency amount={netProfit} size="md" color={netProfit >= 0 ? theme.colors.primary : theme.colors.danger} symbol={settings.currency} />
+            </View>
+            <View style={{ flex: 1, alignItems: "flex-end" }}>
+              <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.medium, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 4 }}>
+                Net Cash Position
+              </Text>
+              <Currency amount={netCashPosition} size="md" color={netCashPosition >= 0 ? theme.colors.primary : theme.colors.danger} symbol={settings.currency} />
+            </View>
+          </View>
+
+          {/* Chart */}
+          <View style={{ marginTop: 16 }}>
+            <ProfitChart data={metrics.monthlyTrend} height={100} />
+            <Text style={{ color: theme.colors.textMuted, fontSize: 10, marginTop: 4, fontFamily: theme.fonts.body }}>
+              Interest income — last 6 months
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -107,29 +193,53 @@ export default function Dashboard() {
               },
             ]}
           >
-            <View style={{ backgroundColor: theme.colors.primary + "22", padding: 10, borderRadius: 12 }}>
-              <Ionicons name={a.icon} size={22} color={theme.colors.primary} />
+            <View style={{ backgroundColor: a.color + "22", padding: 10, borderRadius: 12 }}>
+              <Ionicons name={a.icon} size={20} color={a.color} />
             </View>
-            <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 12, marginTop: 8, textAlign: "center" }}>
+            <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 11, marginTop: 6, textAlign: "center" }}>
               {a.label}
             </Text>
           </Pressable>
         ))}
       </View>
 
-      {/* KPI Grid */}
+      {/* Lending KPIs */}
+      <View style={{ paddingHorizontal: 20 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10 }}>
+          <Ionicons name="trending-up" size={18} color={theme.colors.primary} />
+          <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi, fontSize: 15, marginLeft: 8 }}>
+            Loans Given
+          </Text>
+        </View>
+      </View>
       <View style={{ paddingHorizontal: 20, gap: 12 }}>
         <View style={{ flexDirection: "row", gap: 12 }}>
-          <KpiCard label="Active Loans" amount={metrics.activeLoansCount} hint="Currently outstanding" symbol="" testID="kpi-active" />
+          <KpiCard label="Active Loans" amount={metrics.activeLoansCount} hint="Outstanding" symbol="" testID="kpi-active" />
           <KpiCard label="Today's Collection" amount={metrics.todaysCollection} symbol={settings.currency} accent={theme.colors.primary} testID="kpi-today" />
         </View>
         <View style={{ flexDirection: "row", gap: 12 }}>
           <KpiCard label="Pending Interest" amount={metrics.pendingInterest} symbol={settings.currency} accent={theme.colors.warning} testID="kpi-pending-interest" />
-          <KpiCard label="Pending Capital" amount={metrics.pendingCapital} symbol={settings.currency} testID="kpi-pending-capital" />
+          <KpiCard label="Interest Earned" amount={metrics.totalCollectedInterest} symbol={settings.currency} accent={theme.colors.accentGold} testID="kpi-earned" />
+        </View>
+      </View>
+
+      {/* Borrowing KPIs */}
+      <View style={{ paddingHorizontal: 20, marginTop: 20 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10 }}>
+          <Ionicons name="trending-down" size={18} color={theme.colors.danger} />
+          <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi, fontSize: 15, marginLeft: 8 }}>
+            Money Borrowed
+          </Text>
+        </View>
+      </View>
+      <View style={{ paddingHorizontal: 20, gap: 12 }}>
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          <KpiCard label="Active Borrowed" amount={bMetrics.activeBorrowedCount} hint="Outstanding" symbol="" accent={theme.colors.danger} testID="kpi-b-active" />
+          <KpiCard label="Today's Repayment" amount={bMetrics.todaysRepayment} symbol={settings.currency} accent={theme.colors.danger} testID="kpi-b-today" />
         </View>
         <View style={{ flexDirection: "row", gap: 12 }}>
-          <KpiCard label="Overdue" amount={metrics.overdueCount} hint="Customers past due" symbol="" accent={theme.colors.danger} testID="kpi-overdue" />
-          <KpiCard label="Interest Earned" amount={metrics.totalCollectedInterest} symbol={settings.currency} accent={theme.colors.accentGold} testID="kpi-earned" />
+          <KpiCard label="Interest Expense" amount={bMetrics.totalInterestExpense} symbol={settings.currency} accent={theme.colors.warning} testID="kpi-b-expense" />
+          <KpiCard label="Overdue Payments" amount={bMetrics.overdueCount} hint="Past due" symbol="" accent={theme.colors.danger} testID="kpi-b-overdue" />
         </View>
       </View>
 
@@ -178,7 +288,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     paddingVertical: 14,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     borderRadius: 18,
     borderWidth: 1,
   },

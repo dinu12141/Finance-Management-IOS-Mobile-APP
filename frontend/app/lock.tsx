@@ -15,15 +15,20 @@ export default function Lock() {
   const { settings, setUnlocked } = useApp();
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
+  const [isBioAvailable, setIsBioAvailable] = useState(false);
 
   useEffect(() => {
-    if (!settings.biometricEnabled) return;
     (async () => {
       const hw = await LocalAuthentication.hasHardwareAsync();
-      if (hw) {
+      const enrolled = await LocalAuthentication.isEnrolledAsync();
+      const available = hw && enrolled && settings.biometricEnabled;
+      setIsBioAvailable(available);
+
+      if (available) {
         const r = await LocalAuthentication.authenticateAsync({
           promptMessage: "Unlock LendBook",
           fallbackLabel: "Use PIN",
+          disableDeviceFallback: false,
         });
         if (r.success) {
           setUnlocked(true);
@@ -52,7 +57,12 @@ export default function Lock() {
       return;
     }
     if (k === "bio") {
-      LocalAuthentication.authenticateAsync({ promptMessage: "Unlock LendBook" }).then((r) => {
+      if (!isBioAvailable) return;
+      LocalAuthentication.authenticateAsync({
+        promptMessage: "Unlock LendBook",
+        fallbackLabel: "Use PIN",
+        disableDeviceFallback: false,
+      }).then((r) => {
         if (r.success) {
           setUnlocked(true);
           router.replace("/(tabs)");
@@ -157,17 +167,21 @@ export default function Lock() {
                     borderRadius: keySize / 2,
                     alignItems: "center",
                     justifyContent: "center",
-                    borderWidth: 1,
-                    backgroundColor: theme.colors.surface,
+                    borderWidth: (k === "bio" && !isBioAvailable) ? 0 : 1,
+                    backgroundColor: (k === "bio" && !isBioAvailable) ? "transparent" : theme.colors.surface,
                     borderColor: theme.colors.border,
-                    transform: [{ scale: pressed ? 0.94 : 1 }],
+                    transform: [{ scale: pressed && (k !== "bio" || isBioAvailable) ? 0.94 : 1 }],
                   },
                 ]}
               >
                 {k === "del" ? (
                   <Ionicons name="backspace-outline" size={22} color={theme.colors.textPrimary} />
                 ) : k === "bio" ? (
-                  <Ionicons name="finger-print" size={22} color={theme.colors.primary} />
+                  isBioAvailable ? (
+                    <Ionicons name="finger-print" size={22} color={theme.colors.primary} />
+                  ) : (
+                    <View />
+                  )
                 ) : (
                   <Text style={{ fontSize: 24, color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi }}>
                     {k}

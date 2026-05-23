@@ -1,219 +1,562 @@
 import React, { useMemo, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, Alert, Pressable, Platform } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as Print from "expo-print";
-import * as Sharing from "expo-sharing";
-import * as FileSystem from "expo-file-system";
-
 import { useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
-import { computeDashboard } from "@/src/services/reports";
 import { KpiCard } from "@/src/components/KpiCard";
-import { ProfitChart } from "@/src/components/ProfitChart";
+import { Currency } from "@/src/components/Currency";
 import { PrimaryButton } from "@/src/components/PrimaryButton";
-import { summarizeLoan, formatCurrency } from "@/src/services/interest";
+import {
+  getDateRange,
+  generateMonthlyProfitReport,
+  generateReceivableReport,
+  generatePayableReport,
+  generateCashFlowReport,
+  generatePersonWiseReport,
+} from "@/src/services/advancedReportService";
+import { exportService } from "@/src/services/exportService";
 
-type Period = "7d" | "30d" | "month" | "all";
+type ReportType = "profit" | "cashflow" | "receivables" | "payables" | "persons";
+type RangeType = "today" | "this_week" | "this_month" | "last_month" | "custom";
 
 export default function Reports() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { customers, loans, payments, settings } = useApp();
-  const [period, setPeriod] = useState<Period>("30d");
+  const {
+    customers,
+    loans,
+    payments,
+    borrowed,
+    borrowedPayments,
+    familyMembers,
+    familyMoney,
+    familyPayments,
+    lenders,
+    settings,
+  } = useApp();
 
-  const periodStart = useMemo(() => {
-    const d = new Date();
-    if (period === "7d") d.setDate(d.getDate() - 7);
-    else if (period === "30d") d.setDate(d.getDate() - 30);
-    else if (period === "month") d.setDate(1);
-    else d.setFullYear(d.getFullYear() - 5);
-    d.setHours(0, 0, 0, 0);
-    return d;
-  }, [period]);
+  const [activeTab, setActiveTab] = useState<ReportType>("profit");
+  const [rangeFilter, setRangeFilter] = useState<RangeType>("this_month");
 
-  const periodPayments = useMemo(
-    () => payments.filter((p) => new Date(p.date) >= periodStart),
-    [payments, periodStart],
-  );
+  // Calculate dates
+  const dateRange = useMemo(() => {
+    return getDateRange(rangeFilter);
+  }, [rangeFilter]);
 
-  const metrics = useMemo(() => computeDashboard(customers, loans, payments), [customers, loans, payments]);
+  // Compute reports data
+  const profitData = useMemo(() => {
+    return generateMonthlyProfitReport(loans, payments, borrowed, borrowedPayments, dateRange);
+  }, [loans, payments, borrowed, borrowedPayments, dateRange]);
 
-  const collectionsTotal = periodPayments.reduce((a, p) => a + p.amount, 0);
-  const interestTotal = periodPayments.filter((p) => p.type === "interest").reduce((a, p) => a + p.amount, 0);
-  const capitalTotal = periodPayments.filter((p) => p.type === "capital").reduce((a, p) => a + p.amount, 0);
-  const penaltyTotal = periodPayments.filter((p) => p.type === "penalty").reduce((a, p) => a + p.amount, 0);
+  const cashFlowData = useMemo(() => {
+    return generateCashFlowReport(loans, payments, borrowed, borrowedPayments, familyMoney, familyPayments, dateRange);
+  }, [loans, payments, borrowed, borrowedPayments, familyMoney, familyPayments, dateRange]);
 
-  async function exportPdf() {
-    const rows = loans
-      .filter((l) => l.status === "active")
-      .map((l) => {
-        const ps = payments.filter((p) => p.loanId === l.id);
-        const s = summarizeLoan(l, ps);
-        const c = customers.find((x) => x.id === l.customerId);
-        return `<tr>
-          <td>${escapeHtml(c?.name ?? "Unknown")}</td>
-          <td>${escapeHtml(c?.phone ?? "")}</td>
-          <td>${formatCurrency(l.principal, settings.currency)}</td>
-          <td>${l.interestRate}% ${l.interestType}</td>
-          <td>${formatCurrency(s.pendingInterest, settings.currency)}</td>
-          <td>${formatCurrency(s.totalOutstanding, settings.currency)}</td>
-          <td>${l.dueDate ? new Date(l.dueDate).toLocaleDateString() : "-"}</td>
-        </tr>`;
-      })
-      .join("");
-    const html = `
-      <html><head><meta charset="utf-8"/>
-      <style>
-        body { font-family: -apple-system, sans-serif; padding: 24px; color: #0F172A; }
-        h1 { font-size: 22px; margin: 0 0 8px; }
-        .sub { color: #64748B; font-size: 12px; margin-bottom: 20px; }
-        .kpis { display: flex; gap: 12px; margin-bottom: 24px; }
-        .k { border: 1px solid #E2E8F0; padding: 12px 16px; border-radius: 12px; flex: 1; }
-        .k .l { font-size: 10px; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; }
-        .k .v { font-size: 18px; font-weight: 700; margin-top: 4px; }
-        table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #E2E8F0; }
-        th { background: #F1F5F9; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: #475569; }
-      </style></head><body>
-      <h1>LendBook — Loan Report</h1>
-      <div class="sub">Generated ${new Date().toLocaleString()} · Lender: ${escapeHtml(settings.lenderName || "—")}</div>
-      <div class="kpis">
-        <div class="k"><div class="l">Total Lent</div><div class="v">${formatCurrency(metrics.totalLent, settings.currency)}</div></div>
-        <div class="k"><div class="l">Pending Interest</div><div class="v">${formatCurrency(metrics.pendingInterest, settings.currency)}</div></div>
-        <div class="k"><div class="l">Pending Capital</div><div class="v">${formatCurrency(metrics.pendingCapital, settings.currency)}</div></div>
-        <div class="k"><div class="l">Overdue</div><div class="v">${metrics.overdueCount}</div></div>
-      </div>
-      <table>
-        <thead><tr><th>Customer</th><th>Phone</th><th>Principal</th><th>Rate</th><th>Pending Interest</th><th>Outstanding</th><th>Due</th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="7" style="text-align:center; padding:24px; color:#64748B;">No active loans</td></tr>`}</tbody>
-      </table>
-      </body></html>`;
-    try {
-      const { uri } = await Print.printToFileAsync({ html });
+  const receivablesData = useMemo(() => {
+    return generateReceivableReport(loans, payments, familyMoney, familyPayments);
+  }, [loans, payments, familyMoney, familyPayments]);
 
-      if (Platform.OS === "web") {
-        const a = document.createElement("a");
-        a.href = uri;
-        a.download = `lendbook-report-${new Date().toISOString().slice(0, 10)}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        return;
-      }
+  const payablesData = useMemo(() => {
+    return generatePayableReport(borrowed, borrowedPayments);
+  }, [borrowed, borrowedPayments]);
 
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri);
-      else Alert.alert("PDF saved", uri);
-    } catch (e) {
-      Alert.alert("Export failed", String(e));
+  const personWiseData = useMemo(() => {
+    return generatePersonWiseReport(
+      customers,
+      loans,
+      payments,
+      familyMembers,
+      familyMoney,
+      familyPayments,
+      lenders,
+      borrowed,
+      borrowedPayments
+    );
+  }, [customers, loans, payments, familyMembers, familyMoney, familyPayments, lenders, borrowed, borrowedPayments]);
+
+  // PDF Export
+  const handleExportPDF = async () => {
+    let reportTitle = "";
+    let htmlContent = "";
+
+    if (activeTab === "profit") {
+      reportTitle = `Profit & Loss Statement (${rangeFilter.replace(/_/g, " ")})`;
+      htmlContent = `
+        <h1>Profit & Loss Statement</h1>
+        <p>Period: ${dateRange.start.toLocaleDateString()} to ${dateRange.end.toLocaleDateString()}</p>
+        <table>
+          <tr><th>Category</th><th class="text-right">Amount</th></tr>
+          <tr><td>Total Collected Interest / Penalties</td><td class="text-right">${settings.currency} ${profitData.totalCollectedInterest.toFixed(2)}</td></tr>
+          <tr><td>Less: Borrowed Interest Expenses Paid</td><td class="text-right badge-danger">${settings.currency} ${profitData.borrowedInterestPaid.toFixed(2)}</td></tr>
+          <tr style="font-weight: bold; background: #e2e8f0;"><td>Net Interest Income (Realized Profit)</td><td class="text-right">${settings.currency} ${profitData.netInterestProfit.toFixed(2)}</td></tr>
+          <tr><td>Expected Accrued Interest (Booked)</td><td class="text-right">${settings.currency} ${profitData.expectedInterestIncome.toFixed(2)}</td></tr>
+          <tr><td>Pending Accrued Interest Receivable</td><td class="text-right">${settings.currency} ${profitData.pendingInterest.toFixed(2)}</td></tr>
+          <tr><td>Outstanding Borrowed Interest Payable</td><td class="text-right badge-danger">${settings.currency} ${profitData.borrowedInterestPayable.toFixed(2)}</td></tr>
+          <tr><td>Outstanding Overdue Amount</td><td class="text-right badge-danger">${settings.currency} ${profitData.overdueAmount.toFixed(2)}</td></tr>
+          <tr><td>Collection Efficiency</td><td class="text-right">${profitData.collectionEfficiency.toFixed(1)}%</td></tr>
+        </table>
+      `;
+    } else if (activeTab === "cashflow") {
+      reportTitle = `Cash Flow Report (${rangeFilter.replace(/_/g, " ")})`;
+      htmlContent = `
+        <h1>Cash Flow Statement</h1>
+        <p>Period: ${dateRange.start.toLocaleDateString()} to ${dateRange.end.toLocaleDateString()}</p>
+        <h2>Inflows</h2>
+        <table>
+          <tr><td>Loan Collections Received</td><td class="text-right">${settings.currency} ${cashFlowData.moneyReceived.toFixed(2)}</td></tr>
+          <tr><td>Lending Capital Borrowed (Inflow)</td><td class="text-right">${settings.currency} ${cashFlowData.moneyBorrowed.toFixed(2)}</td></tr>
+          <tr><td>Family Money Repayments Received</td><td class="text-right">${settings.currency} ${cashFlowData.familyMoneyReceived.toFixed(2)}</td></tr>
+          <tr style="font-weight: bold;"><td>Total Inflows</td><td class="text-right">${settings.currency} ${(cashFlowData.moneyReceived + cashFlowData.moneyBorrowed + cashFlowData.familyMoneyReceived).toFixed(2)}</td></tr>
+        </table>
+        <h2>Outflows</h2>
+        <table>
+          <tr><td>Lent Out Principal (Outflow)</td><td class="text-right badge-danger">${settings.currency} ${cashFlowData.moneyGivenOut.toFixed(2)}</td></tr>
+          <tr><td>Borrowed Capital Repaid</td><td class="text-right badge-danger">${settings.currency} ${cashFlowData.moneyRepaid.toFixed(2)}</td></tr>
+          <tr><td>Family Money Given</td><td class="text-right badge-danger">${settings.currency} ${cashFlowData.familyMoneyGiven.toFixed(2)}</td></tr>
+          <tr style="font-weight: bold;"><td>Total Outflows</td><td class="text-right badge-danger">${settings.currency} ${(cashFlowData.moneyGivenOut + cashFlowData.moneyRepaid + cashFlowData.familyMoneyGiven).toFixed(2)}</td></tr>
+        </table>
+        <h2>Summary</h2>
+        <table>
+          <tr style="font-weight: bold; font-size: 16px; background-color: #f1f5f9;">
+            <td>Net Cash Movement</td>
+            <td class="text-right ${cashFlowData.netCashMovement >= 0 ? "badge-success" : "badge-danger"}">
+              ${settings.currency} ${cashFlowData.netCashMovement.toFixed(2)}
+            </td>
+          </tr>
+        </table>
+      `;
+    } else if (activeTab === "receivables") {
+      reportTitle = "Receivables Audit Report";
+      htmlContent = `
+        <h1>Outstanding Receivables Audit</h1>
+        <table>
+          <tr><td>Customer Loans Pending Principal</td><td class="text-right">${settings.currency} ${receivablesData.totalPendingPrincipal.toFixed(2)}</td></tr>
+          <tr><td>Customer Loans Pending Interest / Penalties</td><td class="text-right">${settings.currency} ${receivablesData.totalPendingInterest.toFixed(2)}</td></tr>
+          <tr><td>Family Money Receivables</td><td class="text-right">${settings.currency} ${receivablesData.totalFamilyReceivable.toFixed(2)}</td></tr>
+          <tr style="font-weight: bold; background: #cbd5e1;"><td>Total Active Receivables</td><td class="text-right">${settings.currency} ${receivablesData.totalToReceive.toFixed(2)}</td></tr>
+          <tr><td>Of Which Overdue</td><td class="text-right badge-danger">${settings.currency} ${receivablesData.totalOverdueReceivable.toFixed(2)}</td></tr>
+        </table>
+      `;
+    } else if (activeTab === "payables") {
+      reportTitle = "Payables Audit Report";
+      htmlContent = `
+        <h1>Outstanding Payables Audit</h1>
+        <table>
+          <tr><td>Borrowed Capital Outstanding Principal</td><td class="text-right">${settings.currency} ${payablesData.pendingBorrowedPrincipal.toFixed(2)}</td></tr>
+          <tr><td>Borrowed Capital Pending Interest</td><td class="text-right">${settings.currency} ${payablesData.pendingBorrowedInterest.toFixed(2)}</td></tr>
+          <tr style="font-weight: bold; background: #fca5a5;"><td>Total Outstanding Liabilities</td><td class="text-right">${settings.currency} ${payablesData.totalToPay.toFixed(2)}</td></tr>
+          <tr><td>Upcoming Short-Term Obligations</td><td class="text-right badge-info">${settings.currency} ${payablesData.upcomingRepayments.toFixed(2)}</td></tr>
+          <tr><td>Overdue Liabilities Payable</td><td class="text-right badge-danger">${settings.currency} ${payablesData.overdueRepayments.toFixed(2)}</td></tr>
+        </table>
+      `;
+    } else if (activeTab === "persons") {
+      reportTitle = "Person-wise Financial Audit";
+      const rows = personWiseData
+        .map(
+          (row) => `
+        <tr>
+          <td>${row.name}</td>
+          <td><span class="badge ${
+            row.type === "customer" ? "badge-info" : row.type === "family" ? "badge-success" : "badge-danger"
+          }">${row.type.toUpperCase()}</span></td>
+          <td class="text-right">${row.totalTransactions}</td>
+          <td class="text-right">${settings.currency} ${row.totalPaid.toFixed(0)}</td>
+          <td class="text-right">${settings.currency} ${row.totalReceived.toFixed(0)}</td>
+          <td class="text-right" style="font-weight: bold;">${settings.currency} ${row.outstanding.toFixed(0)}</td>
+        </tr>
+      `
+        )
+        .join("");
+
+      htmlContent = `
+        <h1>Person-Wise Balance Sheet</h1>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Type</th>
+              <th class="text-right">Tx Count</th>
+              <th class="text-right">Total Out / Lent</th>
+              <th class="text-right">Total In / Received</th>
+              <th class="text-right">Net Outstanding</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows || `<tr><td colspan="6" style="text-align: center;">No transaction records found.</td></tr>`}
+          </tbody>
+        </table>
+      `;
     }
-  }
 
-  async function exportCsv() {
-    const header = "Date,Customer,Phone,Type,Amount,LoanId\n";
-    const rows = payments
-      .map((p) => {
-        const c = customers.find((x) => x.id === p.customerId);
-        return [
-          new Date(p.date).toISOString().slice(0, 10),
-          quote(c?.name ?? ""),
-          quote(c?.phone ?? ""),
-          p.type,
-          p.amount,
-          p.loanId,
-        ].join(",");
-      })
-      .join("\n");
-    const csv = header + rows;
-    
-    try {
-      if (Platform.OS === "web") {
-        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `lendbook-payments-${new Date().toISOString().slice(0, 10)}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        return;
-      }
+    const cleanFilename = reportTitle.toLowerCase().replace(/[^a-z0-9]/g, "_");
+    await exportService.exportToPDF(cleanFilename, htmlContent);
+  };
 
-      const path = (FileSystem as any).cacheDirectory + "lendbook-payments.csv";
-      await (FileSystem as any).writeAsStringAsync(path, csv);
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(path, { mimeType: "text/csv" });
-      else Alert.alert("CSV saved", path);
-    } catch (e) {
-      Alert.alert("Export failed", String(e));
+  // CSV Export
+  const handleExportCSV = async () => {
+    let filename = "";
+    let headers: string[] = [];
+    let rows: any[][] = [];
+
+    if (activeTab === "profit") {
+      filename = `profit_report_${rangeFilter}`;
+      headers = ["Category", "Realized / Collected", "Accrued / Booked"];
+      rows = [
+        ["Customer Interest Income", profitData.totalCollectedInterest, profitData.expectedInterestIncome],
+        ["Borrowed Interest Expense", profitData.borrowedInterestPaid, profitData.borrowedInterestPayable],
+        ["Net Income Profit", profitData.netInterestProfit, profitData.expectedInterestIncome - profitData.borrowedInterestPayable],
+        ["Overdue Loan Receivables", profitData.overdueAmount, "-"],
+        ["Collection Efficiency (%)", profitData.collectionEfficiency.toFixed(1), "-"],
+      ];
+    } else if (activeTab === "cashflow") {
+      filename = `cashflow_report_${rangeFilter}`;
+      headers = ["Cash Movement Type", "Cash Inflows (Received)", "Cash Outflows (Paid)"];
+      rows = [
+        ["Customer Loans", cashFlowData.moneyReceived, cashFlowData.moneyGivenOut],
+        ["Borrowed money / Debt", cashFlowData.moneyBorrowed, cashFlowData.moneyRepaid],
+        ["Family Money", cashFlowData.familyMoneyReceived, cashFlowData.familyMoneyGiven],
+        ["Net Cash Flow Movement", cashFlowData.netCashMovement, "-"],
+      ];
+    } else if (activeTab === "receivables") {
+      filename = "receivables_report";
+      headers = ["Receivable Category", "Pending Balance"];
+      rows = [
+        ["Customer Loans Principal", receivablesData.totalPendingPrincipal],
+        ["Customer Loans Interest & Penalty", receivablesData.totalPendingInterest],
+        ["Family Money Receivable", receivablesData.totalFamilyReceivable],
+        ["Total Assets & Receivables Due", receivablesData.totalToReceive],
+        ["Total Overdue Receivables", receivablesData.totalOverdueReceivable],
+      ];
+    } else if (activeTab === "payables") {
+      filename = "payables_report";
+      headers = ["Payable Liability Category", "Pending Outstanding"];
+      rows = [
+        ["Borrowed Loans Principal", payablesData.pendingBorrowedPrincipal],
+        ["Borrowed Loans Interest", payablesData.pendingBorrowedInterest],
+        ["Total Liabilities Outstanding", payablesData.totalToPay],
+        ["Short-Term Upcoming Commitments", payablesData.upcomingRepayments],
+        ["Overdue Liabilities Payable", payablesData.overdueRepayments],
+      ];
+    } else if (activeTab === "persons") {
+      filename = "personwise_summary";
+      headers = ["Name", "Relationship Type", "Transactions Count", "Total Paid / Lent", "Total Received", "Net Outstanding"];
+      rows = personWiseData.map((r) => [r.name, r.type, r.totalTransactions, r.totalPaid, r.totalReceived, r.outstanding]);
     }
-  }
+
+    await exportService.exportToCSV(filename, headers, rows);
+  };
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 120 }}
-    >
-      <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 24 }}>Reports</Text>
-
-      <View style={[styles.row, { marginVertical: 12 }]}>
-        {(["7d", "30d", "month", "all"] as Period[]).map((p) => {
-          const sel = period === p;
-          return (
-            <Pressable
-              key={p}
-              onPress={() => setPeriod(p)}
-              testID={`period-${p}`}
-              style={{
-                paddingHorizontal: 14,
-                paddingVertical: 8,
-                borderRadius: 999,
-                backgroundColor: sel ? theme.colors.primary : theme.colors.surfaceElevated,
-                borderWidth: 1,
-                borderColor: sel ? theme.colors.primary : theme.colors.border,
-              }}
-            >
-              <Text style={{ color: sel ? "#fff" : theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 12 }}>
-                {p === "7d" ? "7 Days" : p === "30d" ? "30 Days" : p === "month" ? "This Month" : "All Time"}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-        <Text style={{ color: theme.colors.textSecondary, fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase", fontFamily: theme.fonts.medium }}>
-          Profit Trend (6 months)
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: insets.top + 12, paddingBottom: 140 }}>
+        {/* Header */}
+        <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 24, marginBottom: 12 }}>
+          Reports Center
         </Text>
-        <View style={{ marginTop: 12 }}>
-          <ProfitChart data={metrics.monthlyTrend} height={140} />
+
+        {/* Tab selection */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
+          {([
+            { v: "profit", l: "Profit & Loss" },
+            { v: "cashflow", l: "Cash Flow" },
+            { v: "receivables", l: "Receivables" },
+            { v: "payables", l: "Payables" },
+            { v: "persons", l: "Person Summary" },
+          ] as { v: ReportType; l: string }[]).map((tab) => {
+            const sel = activeTab === tab.v;
+            return (
+              <Pressable
+                key={tab.v}
+                onPress={() => setActiveTab(tab.v)}
+                testID={`tab-report-${tab.v}`}
+                style={{
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  borderRadius: 12,
+                  backgroundColor: sel ? theme.colors.primary : theme.colors.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: sel ? theme.colors.primary : theme.colors.border,
+                }}
+              >
+                <Text style={{ color: sel ? "#fff" : theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 13 }}>
+                  {tab.l}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {/* Date Filters (Only show for Profit & Loss / Cash Flow which are range dependent) */}
+        {(activeTab === "profit" || activeTab === "cashflow") && (
+          <View style={{ flexDirection: "row", gap: 8, marginVertical: 12, flexWrap: "wrap" }}>
+            {([
+              { v: "today", l: "Today" },
+              { v: "this_week", l: "This Week" },
+              { v: "this_month", l: "This Month" },
+              { v: "last_month", l: "Last Month" },
+            ] as { v: RangeType; l: string }[]).map((rng) => {
+              const sel = rangeFilter === rng.v;
+              return (
+                <Pressable
+                  key={rng.v}
+                  onPress={() => setRangeFilter(rng.v)}
+                  testID={`range-${rng.v}`}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 99,
+                    backgroundColor: sel ? theme.colors.primary + "20" : "transparent",
+                    borderWidth: 1,
+                    borderColor: sel ? theme.colors.primary : theme.colors.border,
+                  }}
+                >
+                  <Text style={{ color: sel ? theme.colors.primary : theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 12 }}>
+                    {rng.l}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+
+        {/* --- REPORT CONTENT RENDERS --- */}
+
+        {/* 1. PROFIT & LOSS */}
+        {activeTab === "profit" && (
+          <View style={{ gap: 12, marginTop: 12 }}>
+            <View style={[styles.netCard, { backgroundColor: profitData.netInterestProfit >= 0 ? "#10B98115" : "#EF444415", borderColor: profitData.netInterestProfit >= 0 ? "#10B981" : "#EF4444" }]}>
+              <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase" }}>
+                NET INTEREST PROFIT (REALIZED)
+              </Text>
+              <Text style={{ color: profitData.netInterestProfit >= 0 ? "#10B981" : "#EF4444", fontFamily: theme.fonts.heading, fontSize: 28, marginTop: 6 }}>
+                <Currency amount={profitData.netInterestProfit} />
+              </Text>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Interest Collected" amount={profitData.totalCollectedInterest} accent="#10B981" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Interest Paid" amount={profitData.borrowedInterestPaid} accent={theme.colors.danger} />
+              </View>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Accrued Income" amount={profitData.expectedInterestIncome} accent={theme.colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Accrued Payable" amount={profitData.borrowedInterestPayable} accent="#F59E0B" />
+              </View>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Overdue Amount" amount={profitData.overdueAmount} accent="#EF4444" />
+              </View>
+              <View style={[styles.efficiencyCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+                <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 11, textTransform: "uppercase" }}>
+                  Efficiency
+                </Text>
+                <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 20, marginTop: 4 }}>
+                  {profitData.collectionEfficiency.toFixed(1)}%
+                </Text>
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* 2. CASH FLOW */}
+        {activeTab === "cashflow" && (
+          <View style={{ gap: 12, marginTop: 12 }}>
+            <View style={[styles.netCard, { backgroundColor: cashFlowData.netCashMovement >= 0 ? "#10B98115" : "#EF444415", borderColor: cashFlowData.netCashMovement >= 0 ? "#10B981" : "#EF4444" }]}>
+              <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase" }}>
+                NET CASH MOVEMENT
+              </Text>
+              <Text style={{ color: cashFlowData.netCashMovement >= 0 ? "#10B981" : "#EF4444", fontFamily: theme.fonts.heading, fontSize: 28, marginTop: 6 }}>
+                <Currency amount={cashFlowData.netCashMovement} />
+              </Text>
+            </View>
+
+            <Text style={styles.sectionHeader}>Inflows (+)</Text>
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Loan Collections" amount={cashFlowData.moneyReceived} accent="#10B981" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Capital Borrowed" amount={cashFlowData.moneyBorrowed} accent="#3B82F6" />
+              </View>
+            </View>
+            <KpiCard label="Family Money Received" amount={cashFlowData.familyMoneyReceived} accent="#8B5CF6" />
+
+            <Text style={styles.sectionHeader}>Outflows (-)</Text>
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Principal Lent Out" amount={cashFlowData.moneyGivenOut} accent={theme.colors.danger} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Borrowed Repaid" amount={cashFlowData.moneyRepaid} accent="#EF4444" />
+              </View>
+            </View>
+            <KpiCard label="Family Money Given" amount={cashFlowData.familyMoneyGiven} accent="#EC4899" />
+          </View>
+        )}
+
+        {/* 3. RECEIVABLES */}
+        {activeTab === "receivables" && (
+          <View style={{ gap: 12, marginTop: 12 }}>
+            <View style={[styles.netCard, { backgroundColor: theme.colors.primary + "15", borderColor: theme.colors.primary }]}>
+              <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase" }}>
+                TOTAL ACTIVE RECEIVABLES
+              </Text>
+              <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.heading, fontSize: 28, marginTop: 6 }}>
+                <Currency amount={receivablesData.totalToReceive} />
+              </Text>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Pending Principal" amount={receivablesData.totalPendingPrincipal} accent={theme.colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Pending Interest" amount={receivablesData.totalPendingInterest} accent="#F59E0B" />
+              </View>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Family Receivable" amount={receivablesData.totalFamilyReceivable} accent="#8B5CF6" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Overdue Receivable" amount={receivablesData.totalOverdueReceivable} accent={theme.colors.danger} />
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* 4. PAYABLES */}
+        {activeTab === "payables" && (
+          <View style={{ gap: 12, marginTop: 12 }}>
+            <View style={[styles.netCard, { backgroundColor: theme.colors.danger + "15", borderColor: theme.colors.danger }]}>
+              <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase" }}>
+                TOTAL OUTSTANDING LIABILITIES
+              </Text>
+              <Text style={{ color: theme.colors.danger, fontFamily: theme.fonts.heading, fontSize: 28, marginTop: 6 }}>
+                <Currency amount={payablesData.totalToPay} />
+              </Text>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Borrowed Principal" amount={payablesData.pendingBorrowedPrincipal} accent={theme.colors.danger} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Borrowed Interest" amount={payablesData.pendingBorrowedInterest} accent="#EF4444" />
+              </View>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Upcoming Repayments" amount={payablesData.upcomingRepayments} accent="#3B82F6" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Overdue Liabilities" amount={payablesData.overdueRepayments} accent={theme.colors.danger} />
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* 5. PERSON SUMMARY */}
+        {activeTab === "persons" && (
+          <View style={{ marginTop: 12 }}>
+            <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 12, marginBottom: 12, textTransform: "uppercase" }}>
+              Balance Sheet Per Contact
+            </Text>
+            {personWiseData.length === 0 ? (
+              <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.body, fontStyle: "italic", textAlign: "center", marginVertical: 20 }}>
+                No contact balance sheet records.
+              </Text>
+            ) : (
+              personWiseData.map((row) => (
+                <View key={row.id} style={[styles.personCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 15 }}>
+                        {row.name}
+                      </Text>
+                      <View style={{
+                        paddingHorizontal: 6,
+                        paddingVertical: 1,
+                        borderRadius: 4,
+                        backgroundColor: row.type === "customer" ? "#3B82F620" : row.type === "family" ? "#10B98120" : "#EF444420"
+                      }}>
+                        <Text style={{
+                          fontSize: 9,
+                          fontFamily: theme.fonts.headingSemi,
+                          color: row.type === "customer" ? "#3B82F6" : row.type === "family" ? "#10B981" : "#EF4444",
+                          textTransform: "uppercase"
+                        }}>
+                          {row.type}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.body, fontSize: 11, marginTop: 4 }}>
+                      Lent/Received: <Currency amount={row.totalPaid} /> / <Currency amount={row.totalReceived} />
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: "flex-end" }}>
+                    <Text style={{ color: row.outstanding > 0 ? theme.colors.primary : theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 14 }}>
+                      <Currency amount={row.outstanding} />
+                    </Text>
+                    <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.body, fontSize: 10, marginTop: 2 }}>
+                      {row.totalTransactions} Tx
+                    </Text>
+                  </View>
+                </View>
+              ))
+            )}
+          </View>
+        )}
+
+        {/* Action Buttons */}
+        <View style={{ marginTop: 24, gap: 12 }}>
+          <PrimaryButton title="Export PDF Report" icon="document-text" onPress={handleExportPDF} testID="export-pdf" />
+          <PrimaryButton title="Export Excel / CSV Summary" icon="download" onPress={handleExportCSV} variant="secondary" testID="export-csv" />
         </View>
-      </View>
-
-      <View style={{ flexDirection: "row", gap: 12, marginTop: 16 }}>
-        <KpiCard label="Collections" amount={collectionsTotal} symbol={settings.currency} accent={theme.colors.primary} />
-        <KpiCard label="Interest" amount={interestTotal} symbol={settings.currency} accent={theme.colors.accentGold} />
-      </View>
-      <View style={{ flexDirection: "row", gap: 12, marginTop: 12 }}>
-        <KpiCard label="Capital Recovered" amount={capitalTotal} symbol={settings.currency} />
-        <KpiCard label="Penalty" amount={penaltyTotal} symbol={settings.currency} accent={theme.colors.danger} />
-      </View>
-
-      <View style={{ marginTop: 24, gap: 12 }}>
-        <PrimaryButton title="Export PDF Report" icon="document-text" onPress={exportPdf} testID="export-pdf" />
-        <PrimaryButton title="Export CSV" icon="download" onPress={exportCsv} variant="secondary" testID="export-csv" />
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
-}
-
-function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-}
-function quote(s: string) {
-  return `"${s.replace(/"/g, '""')}"`;
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  card: { padding: 16, borderRadius: 20, borderWidth: 1 },
+  netCard: {
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1.5,
+  },
+  efficiencyCard: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    justifyContent: "center",
+  },
+  sectionHeader: {
+    fontSize: 14,
+    fontWeight: "bold",
+    marginTop: 16,
+    marginBottom: 6,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    color: "#6B7280",
+  },
+  personCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
 });

@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { router } from "expo-router";
 import { useTheme } from "@/src/theme";
 
 export function ScreenHeader({
@@ -19,6 +20,17 @@ export function ScreenHeader({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+
+  const handleBack = () => {
+    if (onBack) {
+      onBack();
+    } else if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(tabs)");
+    }
+  };
+
   return (
     <View
       testID={testID}
@@ -32,13 +44,9 @@ export function ScreenHeader({
       ]}
     >
       <View style={styles.row}>
-        {onBack ? (
-          <Pressable onPress={onBack} hitSlop={12} testID="header-back">
-            <Ionicons name="chevron-back" size={26} color={theme.colors.textPrimary} />
-          </Pressable>
-        ) : (
-          <View style={{ width: 26 }} />
-        )}
+        <Pressable onPress={handleBack} hitSlop={12} testID="header-back" style={{ marginRight: 8 }}>
+          <Ionicons name="chevron-back" size={26} color={theme.colors.textPrimary} />
+        </Pressable>
         <View style={{ flex: 1, marginLeft: 8 }}>
           <Text
             numberOfLines={1}

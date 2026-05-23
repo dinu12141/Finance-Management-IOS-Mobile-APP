@@ -73,21 +73,35 @@ export default function Settings() {
       }
       try {
         const hw = await LocalAuthentication.hasHardwareAsync();
+        const enrolled = await LocalAuthentication.isEnrolledAsync();
         
         if (!hw) {
           Alert.alert("Not supported", "This device does not support Face ID or Touch ID.");
           return;
         }
 
+        if (!enrolled) {
+          Alert.alert(
+            "Biometrics Not Enrolled",
+            "Please register Face ID or Touch ID in your iPhone settings first."
+          );
+          return;
+        }
+
         // Prompt biometric auth to confirm it works before enabling.
         // On iOS, this triggers the OS permission popup if not already granted.
         const result = await LocalAuthentication.authenticateAsync({
-          promptMessage: "Confirm Biometric Setup",
+          promptMessage: "Confirm Face ID / Touch ID Setup",
           fallbackLabel: "Use PIN",
+          disableDeviceFallback: false,
         });
 
         if (result.success) {
           await saveSettings({ ...settings, biometricEnabled: true });
+        } else {
+          if (result.error !== "user_cancel" && result.error !== "app_cancel") {
+            Alert.alert("Setup Failed", result.error || "Authentication failed.");
+          }
         }
       } catch (err) {
         Alert.alert("Error", "Could not set up biometric authentication: " + String(err));

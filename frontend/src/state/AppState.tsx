@@ -1,7 +1,19 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, AppState as RNAppState, AppStateStatus, View } from "react-native";
 import { db } from "@/src/db/store";
-import { AppSettings, Customer, Loan, Payment } from "@/src/db/models";
+import {
+  AppSettings,
+  Customer,
+  Loan,
+  Payment,
+  Lender,
+  BorrowedMoney,
+  BorrowedPayment,
+  FamilyMember,
+  FamilyMoneyRecord,
+  FamilyPayment,
+  Asset,
+} from "@/src/db/models";
 import { seedDemoData } from "@/src/db/seed";
 import { rescheduleAll } from "@/src/services/notifications";
 import { checkAndRunAutoBackup } from "@/src/utils/backup";
@@ -12,6 +24,15 @@ type Ctx = {
   customers: Customer[];
   loans: Loan[];
   payments: Payment[];
+  lenders: Lender[];
+  borrowed: BorrowedMoney[];
+  borrowedPayments: BorrowedPayment[];
+  familyMembers: FamilyMember[];
+  familyMoney: FamilyMoneyRecord[];
+  familyPayments: FamilyPayment[];
+  assets: Asset[];
+  financeMode: "lending" | "borrowing";
+  setFinanceMode: (mode: "lending" | "borrowing") => void;
   refresh: () => Promise<void>;
   saveSettings: (next: AppSettings) => Promise<void>;
   unlocked: boolean;
@@ -28,20 +49,42 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [lenders, setLenders] = useState<Lender[]>([]);
+  const [borrowed, setBorrowed] = useState<BorrowedMoney[]>([]);
+  const [borrowedPayments, setBorrowedPayments] = useState<BorrowedPayment[]>([]);
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
+  const [familyMoney, setFamilyMoney] = useState<FamilyMoneyRecord[]>([]);
+  const [familyPayments, setFamilyPayments] = useState<FamilyPayment[]>([]);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [financeMode, setFinanceMode] = useState<"lending" | "borrowing">("lending");
   const [unlocked, setUnlocked] = useState(false);
   const [lastActiveAt, setLastActiveAt] = useState(Date.now());
 
   const refresh = useCallback(async () => {
-    const [s, c, l, p] = await Promise.all([
+    const [s, c, l, p, len, bor, bp, fm, fmon, fp, ast] = await Promise.all([
       db.getSettings(),
       db.listCustomers(),
       db.listLoans(),
       db.listPayments(),
+      db.listLenders(),
+      db.listBorrowed(),
+      db.listBorrowedPayments(),
+      db.listFamilyMembers(),
+      db.listFamilyMoney(),
+      db.listFamilyPayments(),
+      db.listAssets(),
     ]);
     setSettings(s);
     setCustomers(c);
     setLoans(l);
     setPayments(p);
+    setLenders(len);
+    setBorrowed(bor);
+    setBorrowedPayments(bp);
+    setFamilyMembers(fm);
+    setFamilyMoney(fmon);
+    setFamilyPayments(fp);
+    setAssets(ast);
     // schedule due reminders in background; don't block UI
     rescheduleAll(l, c, p, s).catch(() => {});
   }, []);
@@ -90,6 +133,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       customers,
       loans,
       payments,
+      lenders,
+      borrowed,
+      borrowedPayments,
+      familyMembers,
+      familyMoney,
+      familyPayments,
+      assets,
+      financeMode,
+      setFinanceMode,
       refresh,
       saveSettings,
       unlocked,
@@ -97,7 +149,26 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       lastActiveAt,
       touch,
     }),
-    [ready, settings, customers, loans, payments, refresh, saveSettings, unlocked, lastActiveAt, touch],
+    [
+      ready,
+      settings,
+      customers,
+      loans,
+      payments,
+      lenders,
+      borrowed,
+      borrowedPayments,
+      familyMembers,
+      familyMoney,
+      familyPayments,
+      assets,
+      financeMode,
+      refresh,
+      saveSettings,
+      unlocked,
+      lastActiveAt,
+      touch,
+    ],
   );
 
   return (

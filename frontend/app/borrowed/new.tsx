@@ -1,0 +1,148 @@
+import React, { useState } from "react";
+import { View, Text, ScrollView, Alert, KeyboardAvoidingView, Platform, Switch } from "react-native";
+import { router } from "expo-router";
+import { useTheme } from "@/src/theme";
+import { useApp } from "@/src/state/AppState";
+import { db } from "@/src/db/store";
+import { BorrowedMoney, BorrowedInterestType, BorrowedRepaymentMethod } from "@/src/db/models";
+import { ScreenHeader } from "@/src/components/ScreenHeader";
+import { FormField } from "@/src/components/FormField";
+import { PrimaryButton } from "@/src/components/PrimaryButton";
+import { SegmentedControl } from "@/src/components/SegmentedControl";
+import { LenderSelector } from "@/src/components/LenderSelector";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+export default function AddBorrowed() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { lenders, refresh, settings } = useApp();
+
+  const [lenderId, setLenderId] = useState(lenders[0]?.id ?? "");
+  const [amount, setAmount] = useState("");
+  const [interestEnabled, setInterestEnabled] = useState(true);
+  const [interestRate, setInterestRate] = useState("5");
+  const [interestType, setInterestType] = useState<BorrowedInterestType>("monthly");
+  const [customDays, setCustomDays] = useState("15");
+  const [repaymentMethod, setRepaymentMethod] = useState<BorrowedRepaymentMethod>("interest_only");
+  const [agreementNote, setAgreementNote] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function handleSave() {
+    if (!lenderId) {
+      Alert.alert("Required", "Please add a lender first.");
+      return;
+    }
+    const amt = parseFloat(amount);
+    if (!amt || amt <= 0) {
+      Alert.alert("Required", "Please enter a valid amount.");
+      return;
+    }
+
+    setSaving(true);
+    const record: BorrowedMoney = {
+      id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
+      lenderId,
+      amount: amt,
+      startDate: new Date().toISOString(),
+      interestEnabled,
+      interestRate: interestEnabled ? parseFloat(interestRate) || 0 : 0,
+      interestType: interestEnabled ? interestType : "no_interest",
+      customDays: interestType === "custom" ? parseInt(customDays) || 15 : undefined,
+      repaymentMethod,
+      dueDate: undefined,
+      reminderDate: undefined,
+      agreementNote: agreementNote.trim() || undefined,
+      status: "active",
+      createdAt: new Date().toISOString(),
+    };
+    await db.saveBorrowed(record);
+    await refresh();
+    setSaving(false);
+    router.back();
+  }
+
+  const interestTypeOptions: { label: string; value: Exclude<BorrowedInterestType, "no_interest"> }[] = [
+    { label: "Daily", value: "daily" },
+    { label: "Weekly", value: "weekly" },
+    { label: "Monthly", value: "monthly" },
+    { label: "Custom", value: "custom" },
+  ];
+
+  const repaymentOptions: { label: string; value: BorrowedRepaymentMethod }[] = [
+    { label: "Interest Only", value: "interest_only" },
+    { label: "Capital", value: "capital_repayment" },
+    { label: "Int.+Cap.", value: "interest_plus_capital" },
+    { label: "Full", value: "full_settlement" },
+  ];
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.colors.background }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScreenHeader title="Add Borrowed Money" />
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 100 }}>
+        {/* Lender Selector */}
+        <LenderSelector
+          lenders={lenders}
+          selectedId={lenderId}
+          onSelect={(id) => setLenderId(id ?? "")}
+        />
+
+        <FormField label={`Borrowed Amount (${settings.currency}) *`} value={amount} onChangeText={setAmount} placeholder="e.g. 100000" keyboardType="numeric" testID="borrowed-amount" />
+
+        {/* Interest Toggle */}
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16, backgroundColor: theme.colors.surface, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border }}>
+          <View>
+            <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 14 }}>Interest Enabled</Text>
+            <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.body, fontSize: 11, marginTop: 2 }}>
+              {interestEnabled ? "Interest will be calculated" : "No interest charged"}
+            </Text>
+          </View>
+          <Switch
+            value={interestEnabled}
+            onValueChange={setInterestEnabled}
+            trackColor={{ false: theme.colors.border, true: theme.colors.primary + "66" }}
+            thumbColor={interestEnabled ? theme.colors.primary : theme.colors.textMuted}
+            testID="interest-toggle"
+          />
+        </View>
+
+        {interestEnabled && (
+          <>
+            <FormField label="Interest Rate (%)" value={interestRate} onChangeText={setInterestRate} placeholder="e.g. 5" keyboardType="numeric" testID="borrowed-rate" />
+
+            <View style={{ marginBottom: 16 }}>
+              <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 13, marginBottom: 8 }}>
+                Interest Cycle
+              </Text>
+              <SegmentedControl<Exclude<BorrowedInterestType, "no_interest">>
+                options={interestTypeOptions}
+                value={interestType === "no_interest" ? "monthly" : interestType}
+                onChange={setInterestType}
+                testID="borrowed-interest-type"
+              />
+            </View>
+
+            {interestType === "custom" && (
+              <FormField label="Custom Days" value={customDays} onChangeText={setCustomDays} placeholder="e.g. 15" keyboardType="numeric" testID="borrowed-custom-days" />
+            )}
+          </>
+        )}
+
+        <View style={{ marginBottom: 16 }}>
+          <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 13, marginBottom: 8 }}>
+            Repayment Method
+          </Text>
+          <SegmentedControl<BorrowedRepaymentMethod>
+            options={repaymentOptions}
+            value={repaymentMethod}
+            onChange={setRepaymentMethod}
+            testID="borrowed-repayment"
+          />
+        </View>
+
+        <FormField label="Agreement / Notes" value={agreementNote} onChangeText={setAgreementNote} placeholder="Describe the agreement" multiline testID="borrowed-note" />
+
+        <PrimaryButton title="Save Borrowed Record" onPress={handleSave} disabled={saving} testID="save-borrowed" />
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}

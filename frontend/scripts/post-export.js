@@ -42,7 +42,16 @@ if (fs.existsSync(oldAssetsPath)) {
 
   // 2. Replace references
   processDir(distPath, 'assets/node_modules', 'assets/vendor');
-  console.log('Post-export processing completed successfully!');
+  console.log('Post-export references replacement completed successfully!');
 } else {
-  console.log('assets/node_modules not found. Skipping post-export script.');
+  console.log('assets/node_modules not found. Skipping reference replacement.');
+}
+
+// 3. Create _redirects file for Netlify/SPA client-side routing
+try {
+  const redirectsPath = path.join(distPath, '_redirects');
+  fs.writeFileSync(redirectsPath, '/* /index.html 200\n', 'utf8');
+  console.log('Created _redirects file inside dist directory successfully!');
+} catch (err) {
+  console.error('Failed to create _redirects file:', err);
 }

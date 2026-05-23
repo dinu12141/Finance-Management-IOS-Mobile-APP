@@ -129,9 +129,7 @@ export default function Dashboard() {
               <Text style={{ color: "#94A3B8", fontFamily: theme.fonts.medium, fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase" }}>
                 ESTIMATED NET WORTH
               </Text>
-              <Text style={{ color: "#FBBF24", fontFamily: theme.fonts.heading, fontSize: 28, marginTop: 4, letterSpacing: -0.5 }}>
-                <Currency amount={netWorthVal} symbol={settings.currency} />
-              </Text>
+              <Currency amount={netWorthVal} symbol={settings.currency} color="#FBBF24" style={{ fontSize: 28, fontFamily: theme.fonts.heading, marginTop: 4 }} />
             </View>
             <View style={{ backgroundColor: "#FBBF241A", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: "#FBBF2433" }}>
               <Text style={{ color: "#FBBF24", fontFamily: theme.fonts.medium, fontSize: 11 }}>

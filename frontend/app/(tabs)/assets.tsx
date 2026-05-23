@@ -18,7 +18,7 @@ type AssetFilter = "all" | "cash" | "investment" | "property" | "other";
 export default function AssetsScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { assets, loans, payments, borrowed, borrowedPayments, familyMoney, familyPayments } = useApp();
+  const { assets, loans, payments, borrowed, borrowedPayments, familyMoney, familyPayments, settings } = useApp();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<AssetFilter>("all");
 
@@ -90,9 +90,12 @@ export default function AssetsScreen() {
               </Text>
               <Ionicons name="ribbon" size={22} color="#FBBF24" />
             </View>
-            <Text style={{ color: "#FBBF24", fontFamily: theme.fonts.heading, fontSize: 32, marginTop: 8, letterSpacing: -0.5 }}>
-              <Currency amount={netWorthDetails.netWorth} />
-            </Text>
+            <Currency
+              amount={netWorthDetails.netWorth}
+              symbol={settings.currency}
+              color="#FBBF24"
+              style={{ fontSize: 32, fontFamily: theme.fonts.heading, marginTop: 8, letterSpacing: -0.5 }}
+            />
             <View style={{ flexDirection: "row", alignItems: "center", marginTop: 12 }}>
               <Ionicons
                 name={netWorthDetails.monthlyChange >= 0 ? "trending-up" : "trending-down"}
@@ -107,7 +110,13 @@ export default function AssetsScreen() {
                   marginLeft: 4,
                 }}
               >
-                <Currency amount={Math.abs(netWorthDetails.monthlyChange)} /> since last month
+                <Currency
+                  amount={Math.abs(netWorthDetails.monthlyChange)}
+                  symbol={settings.currency}
+                  color={netWorthDetails.monthlyChange >= 0 ? "#10B981" : "#EF4444"}
+                  size="sm"
+                />{" "}
+                since last month
               </Text>
             </View>
           </LinearGradient>

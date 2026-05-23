@@ -328,9 +328,12 @@ export default function Reports() {
               <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase" }}>
                 NET INTEREST PROFIT (REALIZED)
               </Text>
-              <Text style={{ color: profitData.netInterestProfit >= 0 ? "#10B981" : "#EF4444", fontFamily: theme.fonts.heading, fontSize: 28, marginTop: 6 }}>
-                <Currency amount={profitData.netInterestProfit} />
-              </Text>
+              <Currency
+                amount={profitData.netInterestProfit}
+                symbol={settings.currency}
+                color={profitData.netInterestProfit >= 0 ? "#10B981" : "#EF4444"}
+                style={{ fontSize: 28, fontFamily: theme.fonts.heading, marginTop: 6 }}
+              />
             </View>
 
             <View style={{ flexDirection: "row", gap: 12 }}>
@@ -374,9 +377,12 @@ export default function Reports() {
               <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase" }}>
                 NET CASH MOVEMENT
               </Text>
-              <Text style={{ color: cashFlowData.netCashMovement >= 0 ? "#10B981" : "#EF4444", fontFamily: theme.fonts.heading, fontSize: 28, marginTop: 6 }}>
-                <Currency amount={cashFlowData.netCashMovement} />
-              </Text>
+              <Currency
+                amount={cashFlowData.netCashMovement}
+                symbol={settings.currency}
+                color={cashFlowData.netCashMovement >= 0 ? "#10B981" : "#EF4444"}
+                style={{ fontSize: 28, fontFamily: theme.fonts.heading, marginTop: 6 }}
+              />
             </View>
 
             <Text style={styles.sectionHeader}>Inflows (+)</Text>
@@ -410,9 +416,12 @@ export default function Reports() {
               <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase" }}>
                 TOTAL ACTIVE RECEIVABLES
               </Text>
-              <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.heading, fontSize: 28, marginTop: 6 }}>
-                <Currency amount={receivablesData.totalToReceive} />
-              </Text>
+              <Currency
+                amount={receivablesData.totalToReceive}
+                symbol={settings.currency}
+                color={theme.colors.primary}
+                style={{ fontSize: 28, fontFamily: theme.fonts.heading, marginTop: 6 }}
+              />
             </View>
 
             <View style={{ flexDirection: "row", gap: 12 }}>
@@ -442,9 +451,12 @@ export default function Reports() {
               <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase" }}>
                 TOTAL OUTSTANDING LIABILITIES
               </Text>
-              <Text style={{ color: theme.colors.danger, fontFamily: theme.fonts.heading, fontSize: 28, marginTop: 6 }}>
-                <Currency amount={payablesData.totalToPay} />
-              </Text>
+              <Currency
+                amount={payablesData.totalToPay}
+                symbol={settings.currency}
+                color={theme.colors.danger}
+                style={{ fontSize: 28, fontFamily: theme.fonts.heading, marginTop: 6 }}
+              />
             </View>
 
             <View style={{ flexDirection: "row", gap: 12 }}>

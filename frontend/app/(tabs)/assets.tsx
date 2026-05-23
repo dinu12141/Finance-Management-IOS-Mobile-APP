@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TextInput, Pressable } from "react-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
 import { EmptyState } from "@/src/components/EmptyState";
@@ -66,42 +67,50 @@ export default function AssetsScreen() {
           style={[
             styles.netWorthCard,
             {
-              backgroundColor: "#D97706", // Gold / Amber primary color
+              borderRadius: 24,
+              overflow: "hidden",
+              elevation: 4,
               shadowColor: "#000",
               shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.2,
+              shadowOpacity: 0.12,
               shadowRadius: 8,
-              elevation: 4,
-            },
+            }
           ]}
           testID="net-worth-card"
         >
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <Text style={{ color: "#FEF3C7", fontFamily: theme.fonts.medium, fontSize: 13, letterSpacing: 0.8, textTransform: "uppercase" }}>
-              ESTIMATED NET WORTH
+          <LinearGradient
+            colors={["#0F172A", "#1E293B"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{ padding: 22 }}
+          >
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Text style={{ color: "#94A3B8", fontFamily: theme.fonts.medium, fontSize: 13, letterSpacing: 0.8, textTransform: "uppercase" }}>
+                ESTIMATED NET WORTH
+              </Text>
+              <Ionicons name="ribbon" size={22} color="#FBBF24" />
+            </View>
+            <Text style={{ color: "#FBBF24", fontFamily: theme.fonts.heading, fontSize: 32, marginTop: 8, letterSpacing: -0.5 }}>
+              <Currency amount={netWorthDetails.netWorth} />
             </Text>
-            <Ionicons name="ribbon" size={22} color="#FEF3C7" />
-          </View>
-          <Text style={{ color: "#FFF", fontFamily: theme.fonts.heading, fontSize: 32, marginTop: 8 }}>
-            <Currency amount={netWorthDetails.netWorth} />
-          </Text>
-          <View style={{ flexDirection: "row", alignItems: "center", marginTop: 8 }}>
-            <Ionicons
-              name={netWorthDetails.monthlyChange >= 0 ? "trending-up" : "trending-down"}
-              size={16}
-              color={netWorthDetails.monthlyChange >= 0 ? "#A7F3D0" : "#FEE2E2"}
-            />
-            <Text
-              style={{
-                color: netWorthDetails.monthlyChange >= 0 ? "#A7F3D0" : "#FEE2E2",
-                fontFamily: theme.fonts.medium,
-                fontSize: 12,
-                marginLeft: 4,
-              }}
-            >
-              <Currency amount={Math.abs(netWorthDetails.monthlyChange)} /> since last month
-            </Text>
-          </View>
+            <View style={{ flexDirection: "row", alignItems: "center", marginTop: 12 }}>
+              <Ionicons
+                name={netWorthDetails.monthlyChange >= 0 ? "trending-up" : "trending-down"}
+                size={16}
+                color={netWorthDetails.monthlyChange >= 0 ? "#10B981" : "#EF4444"}
+              />
+              <Text
+                style={{
+                  color: netWorthDetails.monthlyChange >= 0 ? "#10B981" : "#EF4444",
+                  fontFamily: theme.fonts.medium,
+                  fontSize: 12,
+                  marginLeft: 4,
+                }}
+              >
+                <Currency amount={Math.abs(netWorthDetails.monthlyChange)} /> since last month
+              </Text>
+            </View>
+          </LinearGradient>
         </View>
 
         {/* KPIs Grid */}

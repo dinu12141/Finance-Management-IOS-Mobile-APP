@@ -28,6 +28,9 @@ const iconReports = (props: { focused: boolean; color: string; size: number }) =
 const iconSettings = (props: { focused: boolean; color: string; size: number }) => (
   <Ionicons name={props.focused ? "settings" : "settings-outline"} size={props.size} color={props.color} />
 );
+const iconMore = (props: { focused: boolean; color: string; size: number }) => (
+  <Ionicons name={props.focused ? "ellipsis-horizontal" : "ellipsis-horizontal-outline"} size={props.size} color={props.color} />
+);
 
 export default function TabsLayout() {
   const scheme = useColorScheme();
@@ -39,26 +42,30 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
-          backgroundColor: colors.background,
+          backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          height: 76,
-          paddingTop: 8,
-          paddingBottom: 18,
+          height: 64,
+          paddingTop: 6,
+          paddingBottom: 10,
+          borderTopWidth: 1,
         },
         tabBarLabelStyle: {
           fontFamily: "PlusJakartaSans_500Medium",
-          fontSize: 9, // Slightly smaller to accommodate 8 tabs on smaller screens
+          fontSize: 10,
         },
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Dashboard", tabBarIcon: iconDashboard }} />
       <Tabs.Screen name="customers" options={{ title: "Customers", tabBarIcon: iconCustomers }} />
       <Tabs.Screen name="borrowed" options={{ title: "Borrowed", tabBarIcon: iconBorrowed }} />
-      <Tabs.Screen name="family" options={{ title: "Family", tabBarIcon: iconFamily }} />
-      <Tabs.Screen name="assets" options={{ title: "Assets", tabBarIcon: iconAssets }} />
-      <Tabs.Screen name="due" options={{ title: "Due", tabBarIcon: iconDue }} />
       <Tabs.Screen name="reports" options={{ title: "Reports", tabBarIcon: iconReports }} />
-      <Tabs.Screen name="settings" options={{ title: "Settings", tabBarIcon: iconSettings }} />
+      <Tabs.Screen name="more" options={{ title: "More", tabBarIcon: iconMore }} />
+      
+      {/* Hidden sub-tabs but registered for routing */}
+      <Tabs.Screen name="family" options={{ href: null }} />
+      <Tabs.Screen name="assets" options={{ href: null }} />
+      <Tabs.Screen name="due" options={{ href: null }} />
+      <Tabs.Screen name="settings" options={{ href: null }} />
     </Tabs>
   );
 }

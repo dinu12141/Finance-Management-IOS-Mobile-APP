@@ -70,7 +70,7 @@ export default function BorrowedScreen() {
   function getStatusColor(isOverdue: boolean, status: string) {
     if (status === "settled") return theme.colors.textMuted;
     if (isOverdue) return theme.colors.danger;
-    return theme.colors.primary;
+    return theme.colors.danger;
   }
 
   function getStatusLabel(isOverdue: boolean, status: string, interestEnabled: boolean) {
@@ -101,14 +101,14 @@ export default function BorrowedScreen() {
             <Pressable
               onPress={() => router.push({ pathname: "/lender/[id]", params: { id: "new" } })}
               style={({ pressed }) => ({
-                backgroundColor: theme.colors.primary + "22",
+                backgroundColor: theme.colors.danger + "22",
                 padding: 10,
                 borderRadius: 12,
                 transform: [{ scale: pressed ? 0.95 : 1 }],
               })}
               testID="add-lender-btn"
             >
-              <Ionicons name="person-add" size={22} color={theme.colors.primary} />
+              <Ionicons name="person-add" size={22} color={theme.colors.danger} />
             </Pressable>
           </View>
         </View>
@@ -156,7 +156,7 @@ export default function BorrowedScreen() {
             <KpiCard label="Pending Capital" amount={metrics.pendingCapitalPayable} symbol={settings.currency} testID="bkpi-pending-cap" />
           </View>
           <View style={{ flexDirection: "row", gap: 12 }}>
-            <KpiCard label="Today's Repayment" amount={metrics.todaysRepayment} symbol={settings.currency} accent={theme.colors.primary} testID="bkpi-today" />
+            <KpiCard label="Today's Repayment" amount={metrics.todaysRepayment} symbol={settings.currency} accent={theme.colors.danger} testID="bkpi-today" />
             <KpiCard label="Overdue" amount={metrics.overdueCount} hint="Records past due" symbol="" accent={theme.colors.danger} testID="bkpi-overdue" />
           </View>
         </View>
@@ -185,8 +185,8 @@ export default function BorrowedScreen() {
               style={[
                 styles.filterChip,
                 {
-                  backgroundColor: filter === f.key ? theme.colors.primary : theme.colors.surface,
-                  borderColor: filter === f.key ? theme.colors.primary : theme.colors.border,
+                  backgroundColor: filter === f.key ? theme.colors.danger : theme.colors.surface,
+                  borderColor: filter === f.key ? theme.colors.danger : theme.colors.border,
                 },
               ]}
               testID={`filter-${f.key}`}

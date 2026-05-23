@@ -73,14 +73,14 @@ export default function FamilyScreen() {
           <Pressable
             onPress={() => router.push({ pathname: "/family/[id]", params: { id: "new_member" } })}
             style={({ pressed }) => ({
-              backgroundColor: theme.colors.primary + "15",
+              backgroundColor: "#EC489915",
               padding: 10,
               borderRadius: 12,
               opacity: pressed ? 0.8 : 1,
             })}
             testID="add-family-member-btn"
           >
-            <Ionicons name="person-add" size={20} color={theme.colors.primary} />
+            <Ionicons name="person-add" size={20} color="#EC4899" />
           </Pressable>
         </View>
 
@@ -90,7 +90,7 @@ export default function FamilyScreen() {
             <KpiCard
               label="TOTAL GIVEN"
               amount={metrics.totalGiven}
-              accent={theme.colors.primary}
+              accent="#EC4899"
             />
           </View>
           <View style={{ flex: 1 }}>
@@ -150,9 +150,9 @@ export default function FamilyScreen() {
                   paddingHorizontal: 14,
                   paddingVertical: 8,
                   borderRadius: 999,
-                  backgroundColor: sel ? theme.colors.primary : theme.colors.surfaceElevated,
+                  backgroundColor: sel ? "#EC4899" : theme.colors.surfaceElevated,
                   borderWidth: 1,
-                  borderColor: sel ? theme.colors.primary : theme.colors.border,
+                  borderColor: sel ? "#EC4899" : theme.colors.border,
                 }}
               >
                 <Text style={{ color: sel ? "#fff" : theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 12 }}>
@@ -207,10 +207,10 @@ export default function FamilyScreen() {
                     borderRadius: 4,
                     backgroundColor:
                       status === "active"
-                        ? "#F59E0B15"
+                        ? "#EC489915"
                         : status === "written_off"
                         ? theme.colors.danger + "15"
-                        : theme.colors.primary + "15",
+                        : "#EC489915",
                   }}
                 >
                   <Text
@@ -219,10 +219,10 @@ export default function FamilyScreen() {
                       fontSize: 10,
                       color:
                         status === "active"
-                          ? "#F59E0B"
+                          ? "#EC4899"
                           : status === "written_off"
                           ? theme.colors.danger
-                          : theme.colors.primary,
+                          : "#EC4899",
                       textTransform: "uppercase",
                     }}
                   >

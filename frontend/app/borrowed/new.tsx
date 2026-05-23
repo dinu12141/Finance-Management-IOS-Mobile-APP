@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { View, Text, ScrollView, Alert, KeyboardAvoidingView, Platform, Switch } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
 import { db } from "@/src/db/store";
@@ -15,16 +15,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 export default function AddBorrowed() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { lenders, refresh, settings } = useApp();
+  const params = useLocalSearchParams<{ borrowedId?: string }>();
+  const { lenders, borrowed, refresh, settings } = useApp();
 
-  const [lenderId, setLenderId] = useState(lenders[0]?.id ?? "");
-  const [amount, setAmount] = useState("");
-  const [interestEnabled, setInterestEnabled] = useState(true);
-  const [interestRate, setInterestRate] = useState("5");
-  const [interestType, setInterestType] = useState<BorrowedInterestType>("monthly");
-  const [customDays, setCustomDays] = useState("15");
-  const [repaymentMethod, setRepaymentMethod] = useState<BorrowedRepaymentMethod>("interest_only");
-  const [agreementNote, setAgreementNote] = useState("");
+  const existingRecord = params.borrowedId ? borrowed.find((b) => b.id === params.borrowedId) : undefined;
+
+  const [lenderId, setLenderId] = useState(existingRecord ? existingRecord.lenderId : (lenders[0]?.id ?? ""));
+  const [amount, setAmount] = useState(existingRecord ? String(existingRecord.amount) : "");
+  const [interestEnabled, setInterestEnabled] = useState(existingRecord ? existingRecord.interestEnabled : true);
+  const [interestRate, setInterestRate] = useState(existingRecord ? String(existingRecord.interestRate) : "5");
+  const [interestType, setInterestType] = useState<BorrowedInterestType>(existingRecord ? existingRecord.interestType : "monthly");
+  const [customDays, setCustomDays] = useState(existingRecord ? String(existingRecord.customDays ?? 15) : "15");
+  const [repaymentMethod, setRepaymentMethod] = useState<BorrowedRepaymentMethod>(existingRecord ? existingRecord.repaymentMethod : "interest_only");
+  const [agreementNote, setAgreementNote] = useState(existingRecord ? (existingRecord.agreementNote ?? "") : "");
   const [saving, setSaving] = useState(false);
 
   async function handleSave() {
@@ -40,20 +43,20 @@ export default function AddBorrowed() {
 
     setSaving(true);
     const record: BorrowedMoney = {
-      id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
+      id: existingRecord ? existingRecord.id : Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
       lenderId,
       amount: amt,
-      startDate: new Date().toISOString(),
+      startDate: existingRecord ? existingRecord.startDate : new Date().toISOString(),
       interestEnabled,
       interestRate: interestEnabled ? parseFloat(interestRate) || 0 : 0,
       interestType: interestEnabled ? interestType : "no_interest",
       customDays: interestType === "custom" ? parseInt(customDays) || 15 : undefined,
       repaymentMethod,
-      dueDate: undefined,
-      reminderDate: undefined,
+      dueDate: existingRecord ? existingRecord.dueDate : undefined,
+      reminderDate: existingRecord ? existingRecord.reminderDate : undefined,
       agreementNote: agreementNote.trim() || undefined,
-      status: "active",
-      createdAt: new Date().toISOString(),
+      status: existingRecord ? existingRecord.status : "active",
+      createdAt: existingRecord ? existingRecord.createdAt : new Date().toISOString(),
     };
     await db.saveBorrowed(record);
     await refresh();
@@ -77,7 +80,7 @@ export default function AddBorrowed() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.colors.background }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScreenHeader title="Add Borrowed Money" />
+      <ScreenHeader title={existingRecord ? "Edit Borrowed Money" : "Add Borrowed Money"} />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 100 }}>
         {/* Lender Selector */}
         <LenderSelector
@@ -141,7 +144,7 @@ export default function AddBorrowed() {
 
         <FormField label="Agreement / Notes" value={agreementNote} onChangeText={setAgreementNote} placeholder="Describe the agreement" multiline testID="borrowed-note" />
 
-        <PrimaryButton title="Save Borrowed Record" onPress={handleSave} disabled={saving} testID="save-borrowed" />
+        <PrimaryButton title={existingRecord ? "Save changes" : "Save Borrowed Record"} onPress={handleSave} disabled={saving} testID="save-borrowed" />
       </ScrollView>
     </KeyboardAvoidingView>
   );

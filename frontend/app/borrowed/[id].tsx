@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { View, Text, ScrollView, Pressable, Alert, StyleSheet } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
@@ -93,6 +93,21 @@ export default function BorrowedDetail() {
     ]);
   }
 
+  async function deleteRecord() {
+    Alert.alert("Delete borrowed money record?", "This will hide the record and its payments.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          await db.softDeleteBorrowed(record!.id);
+          await refresh();
+          router.back();
+        },
+      },
+    ]);
+  }
+
   const payTypeOptions: { label: string; value: BorrowedPaymentType }[] = [
     { label: "Interest", value: "interest" },
     { label: "Capital", value: "capital" },
@@ -125,11 +140,19 @@ export default function BorrowedDetail() {
       <ScreenHeader
         title={lender?.name ?? "Borrowed Detail"}
         right={
-          record.status !== "settled" ? (
-            <Pressable onPress={handleSettle} testID="settle-btn">
-              <Ionicons name="checkmark-done" size={24} color={theme.colors.primary} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+            {record.status !== "settled" ? (
+              <Pressable onPress={handleSettle} hitSlop={10} testID="settle-btn">
+                <Ionicons name="checkmark-done" size={24} color={theme.colors.primary} />
+              </Pressable>
+            ) : undefined}
+            <Pressable onPress={() => router.push({ pathname: "/borrowed/new", params: { borrowedId: record.id } })} hitSlop={10} testID="edit-borrowed">
+              <Ionicons name="create-outline" size={22} color={theme.colors.primary} />
             </Pressable>
-          ) : undefined
+            <Pressable onPress={deleteRecord} hitSlop={10} testID="delete-borrowed">
+              <Ionicons name="trash-outline" size={22} color={theme.colors.danger} />
+            </Pressable>
+          </View>
         }
       />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 100 }}>

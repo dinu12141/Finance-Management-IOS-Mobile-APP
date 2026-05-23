@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Alert } from "react-native";
+import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Alert, Pressable } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -137,6 +137,15 @@ export default function Onboarding() {
               onPress={handleStep0}
               testID="onboarding-continue"
             />
+            <Pressable
+              onPress={() => router.push("/login")}
+              style={({ pressed }) => [{ marginTop: 16, alignItems: "center", opacity: pressed ? 0.8 : 1 }]}
+              testID="go-to-login"
+            >
+              <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.medium, fontSize: 14 }}>
+                Already have an account? Log In
+              </Text>
+            </Pressable>
             <Text style={[styles.legal, { color: theme.colors.textMuted }]}>
               This app is for personal record management only. You are responsible for complying with local lending laws and interest limits in your country.
             </Text>

@@ -2,6 +2,7 @@ export type CustomerStatus = "active" | "completed" | "blacklisted";
 
 export interface Customer {
   id: string;
+  ownerId?: string;
   name: string;
   phone: string;
   nic?: string;
@@ -21,6 +22,7 @@ export type LoanStatus = "active" | "settled" | "written_off";
 
 export interface Loan {
   id: string;
+  ownerId?: string;
   customerId: string;
   principal: number;
   startDate: string; // ISO
@@ -43,6 +45,7 @@ export type PaymentType = "interest" | "capital" | "penalty" | "full_settlement"
 
 export interface Payment {
   id: string;
+  ownerId?: string;
   loanId: string;
   customerId: string;
   amount: number;
@@ -54,6 +57,7 @@ export interface Payment {
 }
 
 export interface AppSettings {
+  ownerId?: string;
   pinHash?: string;
   pinSalt?: string;
   biometricEnabled: boolean;
@@ -89,6 +93,7 @@ export type LenderStatus = "active" | "completed";
 
 export interface Lender {
   id: string;
+  ownerId?: string;
   name: string;
   phone: string;
   nic?: string;
@@ -108,6 +113,7 @@ export type BorrowedStatus = "active" | "due_today" | "overdue" | "partially_pai
 
 export interface BorrowedMoney {
   id: string;
+  ownerId?: string;
   lenderId: string;
   amount: number;
   startDate: string; // ISO
@@ -129,6 +135,7 @@ export type BorrowedPaymentType = "interest" | "capital" | "penalty" | "full_set
 
 export interface BorrowedPayment {
   id: string;
+  ownerId?: string;
   borrowedId: string;
   lenderId: string;
   amount: number;
@@ -145,6 +152,7 @@ export type FamilyMemberStatus = "active" | "cleared" | "long_term" | "written_o
 
 export interface FamilyMember {
   id: string;
+  ownerId?: string;
   name: string;
   phone: string;
   relationship: string;
@@ -160,6 +168,7 @@ export type FamilyMoneyStatus = "active" | "cleared" | "written_off";
 
 export interface FamilyMoneyRecord {
   id: string;
+  ownerId?: string;
   familyMemberId: string;
   amount: number;
   givenDate: string; // ISO
@@ -182,6 +191,7 @@ export type FamilyPaymentType = "partial" | "settlement";
 
 export interface FamilyPayment {
   id: string;
+  ownerId?: string;
   familyMoneyRecordId: string;
   familyMemberId: string;
   amount: number;
@@ -213,6 +223,7 @@ export interface AssetValueHistory {
 
 export interface Asset {
   id: string;
+  ownerId?: string;
   name: string;
   type: AssetType;
   currentValue: number;

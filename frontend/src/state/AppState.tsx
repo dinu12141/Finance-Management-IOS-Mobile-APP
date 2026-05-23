@@ -14,12 +14,17 @@ import {
   FamilyPayment,
   Asset,
 } from "@/src/db/models";
-import { seedDemoData } from "@/src/db/seed";
 import { rescheduleAll } from "@/src/services/notifications";
 import { checkAndRunAutoBackup } from "@/src/utils/backup";
+import { authService, UserProfile } from "@/src/services/auth";
 
 type Ctx = {
   ready: boolean;
+  currentUser: UserProfile | null;
+  setCurrentUser: (u: UserProfile | null) => void;
+  login: (email: string, pass: string) => Promise<void>;
+  logout: () => Promise<void>;
+  switchAccount: (userId: string) => Promise<void>;
   settings: AppSettings;
   customers: Customer[];
   loans: Loan[];
@@ -45,6 +50,7 @@ const AppCtx = createContext<Ctx | null>(null);
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [settings, setSettings] = useState<AppSettings>({} as AppSettings);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
@@ -94,15 +100,63 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setSettings(next);
   }, []);
 
+  const login = useCallback(async (email: string, pass: string) => {
+    const user = await authService.loginUser(email, pass);
+    db.setOwnerId(user.id);
+    setCurrentUser(user);
+    setUnlocked(true);
+    await refresh();
+  }, [refresh]);
+
+  const logout = useCallback(async () => {
+    await authService.logout();
+    db.setOwnerId(null);
+    setCurrentUser(null);
+    setUnlocked(false);
+    // WIPE CACHE IMMEDIATELY
+    setCustomers([]);
+    setLoans([]);
+    setPayments([]);
+    setLenders([]);
+    setBorrowed([]);
+    setBorrowedPayments([]);
+    setFamilyMembers([]);
+    setFamilyMoney([]);
+    setFamilyPayments([]);
+    setAssets([]);
+    setSettings({} as AppSettings);
+  }, []);
+
+  const switchAccount = useCallback(async (userId: string) => {
+    await authService.setActiveUserId(userId);
+    const users = await authService.listUsers();
+    const user = users.find((u) => u.id === userId) || null;
+    if (user) {
+      db.setOwnerId(user.id);
+      setCurrentUser(user);
+      setUnlocked(false); // Lock screen verification when switching
+      await refresh();
+    }
+  }, [refresh]);
+
   useEffect(() => {
     (async () => {
-      const s = await db.getSettings();
-      if (!s.seeded) {
-        await seedDemoData();
-        s.seeded = true;
-        await db.saveSettings(s);
+      // 1. Run migrations to assign any existing records to the Primary Admin Owner
+      await db.migrateOwnerIds();
+
+      // 2. Fetch current active session from secure storage
+      const activeUser = await authService.getActiveUser();
+      if (activeUser) {
+        db.setOwnerId(activeUser.id);
+        setCurrentUser(activeUser);
+        
+        const s = await db.getSettings();
+        if (!s.seeded) {
+          s.seeded = true;
+          await db.saveSettings(s);
+        }
+        await refresh();
       }
-      await refresh();
       setReady(true);
       // Run daily auto-backup check
       checkAndRunAutoBackup().catch(() => {});
@@ -129,6 +183,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       ready,
+      currentUser,
+      setCurrentUser,
+      login,
+      logout,
+      switchAccount,
       settings,
       customers,
       loans,
@@ -151,6 +210,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       ready,
+      currentUser,
+      login,
+      logout,
+      switchAccount,
       settings,
       customers,
       loans,

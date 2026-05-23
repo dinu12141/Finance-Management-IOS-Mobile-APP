@@ -6,13 +6,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
-import { verifyPin } from "@/src/services/pin";
+import { authService } from "@/src/services/auth";
 
 export default function Lock() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { settings, setUnlocked } = useApp();
+  const { settings, setUnlocked, currentUser } = useApp();
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [isBioAvailable, setIsBioAvailable] = useState(false);
@@ -38,9 +38,10 @@ export default function Lock() {
     })();
   }, [settings.biometricEnabled, setUnlocked]);
 
-  function tryUnlock(p: string) {
-    if (!settings.pinHash || !settings.pinSalt) return;
-    if (verifyPin(p, settings.pinSalt, settings.pinHash)) {
+  async function tryUnlock(p: string) {
+    if (!currentUser) return;
+    const ok = await authService.verifyPin(currentUser.id, p);
+    if (ok) {
       setUnlocked(true);
       setError("");
       setPin("");

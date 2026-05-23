@@ -1,10 +1,11 @@
-import React, { useState } from "react";
-import { View, Text, StyleSheet, ScrollView, Alert, Switch, Platform } from "react-native";
+import React, { useState, useEffect } from "react";
+import { View, Text, StyleSheet, ScrollView, Alert, Switch, Platform, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as LocalAuthentication from "expo-local-authentication";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
 import * as DocumentPicker from "expo-document-picker";
+import { Ionicons } from "@expo/vector-icons";
 
 import { router } from "expo-router";
 import { useTheme } from "@/src/theme";
@@ -14,17 +15,26 @@ import { FormField } from "@/src/components/FormField";
 import { PrimaryButton } from "@/src/components/PrimaryButton";
 import { generateSalt, hashPin, verifyPin } from "@/src/services/pin";
 import { rescheduleAll, ensurePermission, cancelAll } from "@/src/services/notifications";
+import { authService, UserProfile } from "@/src/services/auth";
 
 export default function Settings() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { settings, saveSettings, setUnlocked, refresh, loans, customers, payments } = useApp();
+  const { settings, saveSettings, setUnlocked, refresh, loans, customers, payments, logout, switchAccount, currentUser } = useApp();
   const [currency, setCurrency] = useState(settings.currency);
   const [currencyCode, setCurrencyCode] = useState(settings.currencyCode);
   const [defaultRate, setDefaultRate] = useState(String(settings.defaultInterestRate));
   const [name, setName] = useState(settings.lenderName);
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
+  const [otherUsers, setOtherUsers] = useState<UserProfile[]>([]);
+
+  useEffect(() => {
+    (async () => {
+      const all = await authService.listUsers();
+      setOtherUsers(all.filter((u) => u.id !== currentUser?.id));
+    })();
+  }, [currentUser]);
 
   async function saveBasic() {
     await saveSettings({
@@ -317,14 +327,78 @@ export default function Settings() {
         Settings
       </Text>
 
+      <Section title="Account & Profiles" theme={theme}>
+        <View style={{ marginBottom: 12 }}>
+          <Text style={{ color: theme.colors.textSecondary, fontSize: 13, fontFamily: theme.fonts.medium }}>
+            Logged in as: <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi }}>{currentUser?.name}</Text>
+          </Text>
+          <Text style={{ color: theme.colors.textMuted, fontSize: 12, fontFamily: theme.fonts.body, marginTop: 2 }}>
+            {currentUser?.email}
+          </Text>
+        </View>
+
+        {otherUsers.length > 0 && (
+          <View style={{ marginBottom: 12, marginTop: 8 }}>
+            <Text style={{ color: theme.colors.textSecondary, fontSize: 12, fontFamily: theme.fonts.medium, marginBottom: 8 }}>
+              Switch Account:
+            </Text>
+            {otherUsers.map((u) => (
+              <Pressable
+                key={u.id}
+                onPress={async () => {
+                  await switchAccount(u.id);
+                  router.replace("/lock");
+                }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  padding: 10,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderRadius: 12,
+                  borderColor: theme.colors.border,
+                  borderWidth: 1,
+                  marginBottom: 8,
+                }}
+              >
+                <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.colors.primary + "22", alignItems: "center", justifyContent: "center", marginRight: 10 }}>
+                  <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
+                    {u.name.slice(0, 2).toUpperCase()}
+                  </Text>
+                </View>
+                <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 14 }}>
+                  {u.name}
+                </Text>
+                <Ionicons name="swap-horizontal" size={16} color={theme.colors.primary} style={{ marginLeft: "auto" }} />
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        <PrimaryButton
+          title="Register New Account"
+          icon="person-add-outline"
+          onPress={() => router.push("/onboarding")}
+          variant="secondary"
+        />
+        <View style={{ height: 10 }} />
+        <PrimaryButton
+          title="Sign Out"
+          icon="log-out-outline"
+          onPress={async () => {
+            await logout();
+            router.replace("/login");
+          }}
+          variant="danger"
+          testID="sign-out"
+        />
+      </Section>
+
       <Section title="Profile" theme={theme}>
         <FormField label="Lender name" value={name} onChangeText={setName} testID="set-name" />
         <FormField label="Currency symbol" value={currency} onChangeText={setCurrency} testID="set-currency-symbol" />
         <FormField label="Currency code" value={currencyCode} onChangeText={setCurrencyCode} autoCapitalize="characters" testID="set-currency-code" />
         <FormField label="Default interest rate (%)" value={defaultRate} onChangeText={setDefaultRate} keyboardType="decimal-pad" testID="set-default-rate" />
         <PrimaryButton title="Save profile" onPress={saveBasic} testID="save-profile" />
-        <View style={{ height: 10 }} />
-        <PrimaryButton title="Sign out" icon="log-out-outline" onPress={lockNow} variant="secondary" testID="sign-out" />
       </Section>
 
       <Section title="Security" theme={theme}>

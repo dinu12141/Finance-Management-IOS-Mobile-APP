@@ -1,5 +1,5 @@
-import React, { useMemo } from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable, RefreshControl } from "react-native";
+import React, { useMemo, useState } from "react";
+import { View, Text, StyleSheet, ScrollView, Pressable, RefreshControl, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -17,8 +17,9 @@ import { computeNetWorth } from "@/src/services/netWorthService";
 export default function Dashboard() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { customers, loans, payments, borrowed, borrowedPayments, assets, familyMoney, familyPayments, settings, refresh } = useApp();
+  const { customers, loans, payments, borrowed, borrowedPayments, assets, familyMoney, familyPayments, settings, refresh, currentUser, logout } = useApp();
   const [refreshing, setRefreshing] = React.useState(false);
+  const [profileModalVisible, setProfileModalVisible] = useState(false);
 
   const metrics = useMemo(
     () => computeDashboard(customers, loans, payments),
@@ -92,11 +93,17 @@ export default function Dashboard() {
             {settings.lenderName || "Lender"}
           </Text>
         </View>
-        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: theme.colors.primary + "15", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: theme.colors.primary + "30" }}>
-          <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 16 }}>
-            {(settings.lenderName || "L").charAt(0).toUpperCase()}
-          </Text>
-        </View>
+        <Pressable 
+          onPress={() => setProfileModalVisible(true)}
+          style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }]}
+          testID="profile-icon"
+        >
+          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: theme.colors.primary + "15", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: theme.colors.primary + "30" }}>
+            <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 16 }}>
+              {(settings.lenderName || "L").charAt(0).toUpperCase()}
+            </Text>
+          </View>
+        </Pressable>
       </View>
 
       {/* Net Worth Hero Card */}
@@ -336,6 +343,130 @@ export default function Dashboard() {
           })}
         </View>
       ) : null}
+
+      {/* Profile Details Modal */}
+      <Modal
+        visible={profileModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setProfileModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable style={styles.modalDismissArea} onPress={() => setProfileModalVisible(false)} />
+          <View style={[styles.modalCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+            <View style={[styles.grabHandle, { backgroundColor: theme.colors.border }]} />
+            
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.colors.textPrimary, fontFamily: theme.fonts.heading }]}>
+                Profile Overview
+              </Text>
+              <Pressable onPress={() => setProfileModalVisible(false)} style={styles.closeBtn}>
+                <Ionicons name="close" size={20} color={theme.colors.textSecondary} />
+              </Pressable>
+            </View>
+
+            <View style={styles.avatarContainer}>
+              <View style={[styles.largeAvatar, { backgroundColor: theme.colors.primary + "15", borderColor: theme.colors.primary + "40" }]}>
+                <Text style={[styles.largeAvatarText, { color: theme.colors.primary, fontFamily: theme.fonts.heading }]}>
+                  {(currentUser?.name || "L").slice(0, 2).toUpperCase()}
+                </Text>
+              </View>
+              <Text style={[styles.profileName, { color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi }]}>
+                {currentUser?.name || "Lender"}
+              </Text>
+              <Text style={[styles.profileEmail, { color: theme.colors.textSecondary, fontFamily: theme.fonts.body }]}>
+                {currentUser?.email}
+              </Text>
+            </View>
+
+            <View style={[styles.detailsList, { borderColor: theme.colors.border }]}>
+              <View style={[styles.detailRow, { borderBottomColor: theme.colors.border }]}>
+                <Text style={[styles.detailLabel, { color: theme.colors.textMuted }]}>Account Type</Text>
+                <Text style={[styles.detailValue, { color: theme.colors.textPrimary, fontFamily: theme.fonts.medium }]}>
+                  {currentUser?.id === "owner-primary-admin" ? "Primary Vault Owner" : "Secondary Account"}
+                </Text>
+              </View>
+              <View style={[styles.detailRow, { borderBottomColor: theme.colors.border }]}>
+                <Text style={[styles.detailLabel, { color: theme.colors.textMuted }]}>Security Vault ID</Text>
+                <Text style={[styles.detailValue, { color: theme.colors.textSecondary, fontFamily: "monospace", fontSize: 11 }]}>
+                  {currentUser?.id?.slice(0, 16)}...
+                </Text>
+              </View>
+              <View style={styles.detailRow}>
+                <Text style={[styles.detailLabel, { color: theme.colors.textMuted }]}>Registered On</Text>
+                <Text style={[styles.detailValue, { color: theme.colors.textPrimary, fontFamily: theme.fonts.body }]}>
+                  {currentUser?.createdAt ? new Date(currentUser.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" }) : "N/A"}
+                </Text>
+              </View>
+            </View>
+
+            <View style={{ gap: 10, marginTop: 12 }}>
+              <Pressable
+                onPress={() => {
+                  setProfileModalVisible(false);
+                  router.push("/(tabs)/settings");
+                }}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
+                    opacity: pressed ? 0.9 : 1,
+                  }
+                ]}
+              >
+                <Ionicons name="settings-outline" size={18} color={theme.colors.primary} />
+                <Text style={[styles.actionButtonText, { color: theme.colors.textPrimary, fontFamily: theme.fonts.medium }]}>
+                  Manage Vault & Settings
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} style={{ marginLeft: "auto" }} />
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  setProfileModalVisible(false);
+                  router.replace("/login");
+                }}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  {
+                    backgroundColor: theme.colors.surfaceElevated,
+                    borderColor: theme.colors.border,
+                    opacity: pressed ? 0.9 : 1,
+                  }
+                ]}
+              >
+                <Ionicons name="swap-horizontal" size={18} color={theme.colors.primary} />
+                <Text style={[styles.actionButtonText, { color: theme.colors.textPrimary, fontFamily: theme.fonts.medium }]}>
+                  Switch Vault Account
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} style={{ marginLeft: "auto" }} />
+              </Pressable>
+
+              <Pressable
+                onPress={async () => {
+                  setProfileModalVisible(false);
+                  await logout();
+                  router.replace("/login");
+                }}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  {
+                    backgroundColor: theme.colors.danger + "15",
+                    borderColor: theme.colors.danger + "30",
+                    opacity: pressed ? 0.9 : 1,
+                  }
+                ]}
+              >
+                <Ionicons name="log-out-outline" size={18} color={theme.colors.danger} />
+                <Text style={[styles.actionButtonText, { color: theme.colors.danger, fontFamily: theme.fonts.medium }]}>
+                  Secure Sign Out
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -363,5 +494,96 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.03,
     shadowRadius: 2,
     elevation: 1,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "flex-end",
+  },
+  modalDismissArea: {
+    flex: 1,
+  },
+  modalCard: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+  },
+  grabHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 20,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 20,
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarContainer: {
+    alignItems: "center",
+    marginBottom: 20,
+  },
+  largeAvatar: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    marginBottom: 12,
+  },
+  largeAvatarText: {
+    fontSize: 24,
+  },
+  profileName: {
+    fontSize: 18,
+  },
+  profileEmail: {
+    fontSize: 13,
+    marginTop: 2,
+  },
+  detailsList: {
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: "hidden",
+    marginBottom: 20,
+  },
+  detailRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  detailLabel: {
+    fontSize: 13,
+  },
+  detailValue: {
+    fontSize: 13,
+  },
+  actionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  actionButtonText: {
+    fontSize: 14,
+    marginLeft: 12,
   },
 });

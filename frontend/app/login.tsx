@@ -8,15 +8,18 @@ import { useApp } from "@/src/state/AppState";
 import { FormField } from "@/src/components/FormField";
 import { PrimaryButton } from "@/src/components/PrimaryButton";
 import { authService, UserProfile } from "@/src/services/auth";
+import { db } from "@/src/db/store";
 
 export default function Login() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { login } = useApp();
+  const { login, refresh, setCurrentUser, setUnlocked } = useApp();
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [pin, setPin] = useState("");
+  const [usePassword, setUsePassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -31,20 +34,44 @@ export default function Login() {
   }, []);
 
   async function handleLogin() {
-    const targetEmail = selectedUser ? selectedUser.email : email;
-    if (!targetEmail.trim()) {
-      Alert.alert("Required", "Please enter your Email or Phone.");
-      return;
-    }
-    if (!password) {
-      Alert.alert("Required", "Please enter your password.");
-      return;
-    }
-
     setLoading(true);
     try {
-      await login(targetEmail, password);
-      router.replace("/(tabs)");
+      if (selectedUser && !usePassword) {
+        // Authenticating via PIN
+        if (pin.length < 4) {
+          Alert.alert("Required", "Please enter your 4-6 digit PIN.");
+          setLoading(false);
+          return;
+        }
+        const ok = await authService.verifyPin(selectedUser.id, pin);
+        if (!ok) {
+          Alert.alert("Authentication Failed", "Incorrect PIN.");
+          setLoading(false);
+          return;
+        }
+        // Set session
+        await authService.setActiveUserId(selectedUser.id);
+        db.setOwnerId(selectedUser.id);
+        setCurrentUser(selectedUser);
+        setUnlocked(true);
+        await refresh();
+        router.replace("/(tabs)");
+      } else {
+        // Authenticating via Password
+        const targetEmail = selectedUser ? selectedUser.email : email;
+        if (!targetEmail.trim()) {
+          Alert.alert("Required", "Please enter your Email or Phone.");
+          setLoading(false);
+          return;
+        }
+        if (!password) {
+          Alert.alert("Required", "Please enter your password.");
+          setLoading(false);
+          return;
+        }
+        await login(targetEmail, password);
+        router.replace("/(tabs)");
+      }
     } catch (err: any) {
       Alert.alert("Login Failed", err.message || "Invalid credentials.");
     } finally {
@@ -85,7 +112,7 @@ export default function Login() {
           </Text>
         </View>
 
-        {/* Profiles section if multiple exist */}
+        {/* Profiles section if users exist */}
         {users.length > 0 && (
           <View style={{ marginBottom: 24 }}>
             <Text style={[styles.sectionLabel, { color: theme.colors.textMuted, fontFamily: theme.fonts.medium }]}>
@@ -100,6 +127,9 @@ export default function Login() {
                     onPress={() => {
                       setSelectedUser(u);
                       setEmail(u.email);
+                      setPin("");
+                      setPassword("");
+                      setUsePassword(false);
                     }}
                     style={[
                       styles.profileCard,
@@ -142,34 +172,76 @@ export default function Login() {
 
         {/* Login Form */}
         <View style={{ gap: 14 }}>
-          {(!selectedUser || users.length === 0) && (
-            <FormField
-              label="Email or Phone Number"
-              placeholder="e.g. anil@example.com"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              testID="login-email"
-            />
+          {selectedUser && !usePassword ? (
+            // Secure quick login via PIN for stored local profiles
+            <View style={{ gap: 14 }}>
+              <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 15, marginBottom: 4 }}>
+                Enter PIN to unlock {selectedUser.name}
+              </Text>
+              <FormField
+                label="PIN (4-6 digits)"
+                placeholder="••••"
+                value={pin}
+                onChangeText={(v) => setPin(v.replace(/[^0-9]/g, "").slice(0, 6))}
+                keyboardType="number-pad"
+                secureTextEntry
+                maxLength={6}
+                testID="login-pin"
+              />
+              <PrimaryButton
+                title={loading ? "Unlocking..." : "Unlock Dashboard"}
+                icon="lock-open"
+                onPress={handleLogin}
+                disabled={loading}
+                testID="login-submit-pin"
+              />
+              <Pressable onPress={() => setUsePassword(true)} style={{ marginTop: 8, alignItems: "center" }}>
+                <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.medium, fontSize: 13 }}>
+                  Use password instead
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            // Full email & password login (fallback or new profile)
+            <View style={{ gap: 14 }}>
+              {(!selectedUser || users.length === 0) && (
+                <FormField
+                  label="Email or Phone Number"
+                  placeholder="e.g. anil@example.com"
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  testID="login-email"
+                />
+              )}
+
+              <FormField
+                label="Password"
+                placeholder="Enter password"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                testID="login-password"
+              />
+
+              <PrimaryButton
+                title={loading ? "Authenticating..." : "Unlock Dashboard"}
+                icon="lock-open"
+                onPress={handleLogin}
+                disabled={loading}
+                testID="login-submit"
+              />
+
+              {selectedUser && (
+                <Pressable onPress={() => setUsePassword(false)} style={{ marginTop: 8, alignItems: "center" }}>
+                  <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.medium, fontSize: 13 }}>
+                    Use PIN unlock instead
+                  </Text>
+                </Pressable>
+              )}
+            </View>
           )}
-
-          <FormField
-            label="Password"
-            placeholder="Enter password"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            testID="login-password"
-          />
-
-          <PrimaryButton
-            title={loading ? "Authenticating..." : "Unlock Dashboard"}
-            icon="lock-open"
-            onPress={handleLogin}
-            disabled={loading}
-            testID="login-submit"
-          />
         </View>
 
         {users.length === 0 && (

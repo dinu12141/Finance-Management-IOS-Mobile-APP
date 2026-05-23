@@ -18,6 +18,7 @@ export default function Login() {
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [pin, setPin] = useState("");
   const [usePassword, setUsePassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -221,8 +222,17 @@ export default function Login() {
                 placeholder="Enter password"
                 value={password}
                 onChangeText={setPassword}
-                secureTextEntry
+                secureTextEntry={!showPassword}
                 testID="login-password"
+                rightAdornment={
+                  <Pressable onPress={() => setShowPassword(!showPassword)}>
+                    <Ionicons
+                      name={showPassword ? "eye-off-outline" : "eye-outline"}
+                      size={20}
+                      color={theme.colors.textSecondary}
+                    />
+                  </Pressable>
+                }
               />
 
               <PrimaryButton

@@ -8,6 +8,7 @@ import { useApp } from "@/src/state/AppState";
 import { FormField } from "@/src/components/FormField";
 import { PrimaryButton } from "@/src/components/PrimaryButton";
 import { authService } from "@/src/services/auth";
+import { Ionicons } from "@expo/vector-icons";
 
 const ONBOARD_IMG =
   "https://static.prod-images.emergentagent.com/jobs/baff8fc0-9030-46ea-9d34-755fb9757d98/images/18bda6e5c9d1ceafdf9460751e21112305f2632c1ac0132e9472793d22531bd7.png";
@@ -19,6 +20,7 @@ export default function Onboarding() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
   const [step, setStep] = useState(0);
@@ -165,8 +167,17 @@ export default function Onboarding() {
               placeholder="••••••••"
               value={password}
               onChangeText={setPassword}
-              secureTextEntry
+              secureTextEntry={!showPassword}
               testID="onboarding-password"
+              rightAdornment={
+                <Pressable onPress={() => setShowPassword(!showPassword)}>
+                  <Ionicons
+                    name={showPassword ? "eye-off-outline" : "eye-outline"}
+                    size={20}
+                    color={theme.colors.textSecondary}
+                  />
+                </Pressable>
+              }
             />
             <PrimaryButton
               title="Continue"

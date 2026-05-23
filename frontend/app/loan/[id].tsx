@@ -66,9 +66,14 @@ export default function LoanDetail() {
         subtitle={`${loan.interestRate}% ${loan.interestType} · started ${new Date(loan.startDate).toLocaleDateString()}`}
         onBack={() => router.back()}
         right={
-          <Pressable onPress={softDeleteLoan} hitSlop={10} testID="delete-loan">
-            <Ionicons name="trash-outline" size={22} color={theme.colors.danger} />
-          </Pressable>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+            <Pressable onPress={() => router.push({ pathname: "/loan/new", params: { loanId: loan.id } })} hitSlop={10} testID="edit-loan">
+              <Ionicons name="create-outline" size={22} color={theme.colors.primary} />
+            </Pressable>
+            <Pressable onPress={softDeleteLoan} hitSlop={10} testID="delete-loan">
+              <Ionicons name="trash-outline" size={22} color={theme.colors.danger} />
+            </Pressable>
+          </View>
         }
       />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 140 }}>

@@ -20,21 +20,23 @@ function uid() {
 
 export default function NewLoan() {
   const theme = useTheme();
-  const params = useLocalSearchParams<{ customerId?: string }>();
-  const { customers, refresh, settings } = useApp();
+  const params = useLocalSearchParams<{ customerId?: string; loanId?: string }>();
+  const { loans, customers, refresh, settings } = useApp();
 
-  const [customerId, setCustomerId] = useState<string | undefined>(params.customerId);
-  const [principal, setPrincipal] = useState("");
-  const [rate, setRate] = useState(String(settings.defaultInterestRate ?? 10));
-  const [interestType, setInterestType] = useState<InterestType>(settings.defaultInterestType ?? "monthly");
-  const [customDays, setCustomDays] = useState(String(settings.defaultCustomDays ?? 15));
-  const [repay, setRepay] = useState<RepaymentMethod>("interest_only");
-  const [duration, setDuration] = useState("90");
-  const [graceDays, setGraceDays] = useState("3");
-  const [penaltyRate, setPenaltyRate] = useState("2");
-  const [agreementNote, setAgreementNote] = useState("");
-  const [agreementPhoto, setAgreementPhoto] = useState<string | undefined>(undefined);
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const existingLoan = params.loanId ? loans.find((l) => l.id === params.loanId) : undefined;
+
+  const [customerId, setCustomerId] = useState<string | undefined>(existingLoan ? existingLoan.customerId : params.customerId);
+  const [principal, setPrincipal] = useState(existingLoan ? String(existingLoan.principal) : "");
+  const [rate, setRate] = useState(existingLoan ? String(existingLoan.interestRate) : String(settings.defaultInterestRate ?? 10));
+  const [interestType, setInterestType] = useState<InterestType>(existingLoan ? existingLoan.interestType : (settings.defaultInterestType ?? "monthly"));
+  const [customDays, setCustomDays] = useState(existingLoan ? String(existingLoan.customDays ?? 15) : String(settings.defaultCustomDays ?? 15));
+  const [repay, setRepay] = useState<RepaymentMethod>(existingLoan ? existingLoan.repaymentMethod : "interest_only");
+  const [duration, setDuration] = useState(existingLoan ? String(existingLoan.durationDays ?? "") : "90");
+  const [graceDays, setGraceDays] = useState(existingLoan ? String(existingLoan.graceDays ?? "") : "3");
+  const [penaltyRate, setPenaltyRate] = useState(existingLoan ? String(existingLoan.penaltyRate ?? "") : "2");
+  const [agreementNote, setAgreementNote] = useState(existingLoan ? (existingLoan.agreementNote ?? "") : "");
+  const [agreementPhoto, setAgreementPhoto] = useState<string | undefined>(existingLoan ? existingLoan.agreementPhoto : undefined);
+  const [startDate, setStartDate] = useState(existingLoan ? existingLoan.startDate.slice(0, 10) : new Date().toISOString().slice(0, 10));
 
 
   async function pickAgreementPhoto() {
@@ -76,7 +78,7 @@ export default function NewLoan() {
     const due = new Date(start);
     due.setDate(due.getDate() + dur);
     const loan: Loan = {
-      id: `loan-${uid()}`,
+      id: existingLoan ? existingLoan.id : `loan-${uid()}`,
       customerId,
       principal: p,
       startDate: start.toISOString(),
@@ -90,8 +92,8 @@ export default function NewLoan() {
       penaltyRate: parseFloat(penaltyRate) || 0,
       agreementNote: agreementNote.trim() || undefined,
       agreementPhoto,
-      status: "active",
-      createdAt: new Date().toISOString(),
+      status: existingLoan ? existingLoan.status : "active",
+      createdAt: existingLoan ? existingLoan.createdAt : new Date().toISOString(),
     };
     await db.saveLoan(loan);
     await refresh();
@@ -100,7 +102,7 @@ export default function NewLoan() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <ScreenHeader title="New loan" onBack={() => router.back()} />
+      <ScreenHeader title={existingLoan ? "Edit loan" : "New loan"} onBack={() => router.back()} />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
         <CustomerSelector
           customers={customers}
@@ -170,7 +172,7 @@ export default function NewLoan() {
           )}
         </Pressable>
 
-        <PrimaryButton title="Create loan" icon="checkmark" onPress={save} testID="save-loan" />
+        <PrimaryButton title={existingLoan ? "Save changes" : "Create loan"} icon="checkmark" onPress={save} testID="save-loan" />
       </ScrollView>
     </KeyboardAvoidingView>
   );

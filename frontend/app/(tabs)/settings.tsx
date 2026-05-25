@@ -25,6 +25,7 @@ export default function Settings() {
   const [currencyCode, setCurrencyCode] = useState(settings.currencyCode);
   const [defaultRate, setDefaultRate] = useState(String(settings.defaultInterestRate));
   const [name, setName] = useState(settings.lenderName);
+  const [autoLockSeconds, setAutoLockSeconds] = useState(String(settings.autoLockSeconds ?? 120));
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
   const [otherUsers, setOtherUsers] = useState<UserProfile[]>([]);
@@ -36,6 +37,16 @@ export default function Settings() {
     })();
   }, [currentUser]);
 
+  useEffect(() => {
+    if (settings) {
+      setCurrency(settings.currency);
+      setCurrencyCode(settings.currencyCode);
+      setDefaultRate(String(settings.defaultInterestRate));
+      setName(settings.lenderName);
+      setAutoLockSeconds(String(settings.autoLockSeconds ?? 120));
+    }
+  }, [settings]);
+
   async function saveBasic() {
     await saveSettings({
       ...settings,
@@ -45,6 +56,16 @@ export default function Settings() {
       lenderName: name,
     });
     Alert.alert("Saved", "Settings updated");
+  }
+
+  async function updateAutoLock(v: string) {
+    const clean = v.replace(/[^0-9]/g, "");
+    setAutoLockSeconds(clean);
+    const secs = Number(clean) || 120;
+    await saveSettings({
+      ...settings,
+      autoLockSeconds: secs,
+    });
   }
 
   async function changePin() {
@@ -103,6 +124,14 @@ export default function Settings() {
     } else {
       await saveSettings({ ...settings, biometricEnabled: false });
     }
+  }
+
+  async function toggleDevicePasscodeFallback(val: boolean) {
+    await saveSettings({ ...settings, devicePasscodeFallback: val });
+  }
+
+  async function toggleRequirePinAfterBioFailure(val: boolean) {
+    await saveSettings({ ...settings, requirePinAfterBioFailure: val });
   }
 
   async function exportBackup() {
@@ -282,6 +311,24 @@ export default function Settings() {
     );
   }
 
+  function handleLogout() {
+    Alert.alert(
+      "Confirm Sign Out",
+      "Are you sure you want to sign out? Your session will be cleared, but your financial data will be kept safely on this device.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Sign Out",
+          style: "destructive",
+          onPress: async () => {
+            await logout();
+            router.replace("/login");
+          },
+        },
+      ]
+    );
+  }
+
   function lockNow() {
     setUnlocked(false);
     router.replace("/lock");
@@ -330,8 +377,8 @@ export default function Settings() {
               <Pressable
                 key={u.id}
                 onPress={async () => {
-                  await switchAccount(u.id);
-                  router.replace("/lock");
+                  await switchAccount();
+                  router.replace({ pathname: "/login", params: { selectUserId: u.id } });
                 }}
                 style={{
                   flexDirection: "row",
@@ -368,10 +415,7 @@ export default function Settings() {
         <PrimaryButton
           title="Sign Out"
           icon="log-out-outline"
-          onPress={async () => {
-            await logout();
-            router.replace("/login");
-          }}
+          onPress={handleLogout}
           variant="danger"
           testID="sign-out"
         />
@@ -387,6 +431,17 @@ export default function Settings() {
 
       <Section title="Security" theme={theme}>
         {rowSwitch("Biometric unlock (Face ID / Touch ID)", settings.biometricEnabled, toggleBiometric, "set-biometric")}
+        {rowSwitch("Use Device Passcode Fallback", !!settings.devicePasscodeFallback, toggleDevicePasscodeFallback, "set-passcode-fallback")}
+        {rowSwitch("Require PIN after failed biometrics", !!settings.requirePinAfterBioFailure, toggleRequirePinAfterBioFailure, "set-require-pin-failure")}
+        
+        <FormField
+          label="Auto-lock time (seconds)"
+          value={autoLockSeconds}
+          onChangeText={updateAutoLock}
+          keyboardType="number-pad"
+          testID="set-auto-lock"
+        />
+
         {settings.pinHash ? (
           <FormField
             label="Current PIN"

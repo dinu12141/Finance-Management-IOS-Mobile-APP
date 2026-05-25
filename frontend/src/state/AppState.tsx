@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, AppState as RNAppState, AppStateStatus, View } from "react-native";
+import { router } from "expo-router";
 import { db } from "@/src/db/store";
 import {
   AppSettings,
@@ -24,7 +25,7 @@ type Ctx = {
   setCurrentUser: (u: UserProfile | null) => void;
   login: (email: string, pass: string) => Promise<void>;
   logout: () => Promise<void>;
-  switchAccount: (userId: string) => Promise<void>;
+  switchAccount: () => Promise<void>;
   settings: AppSettings;
   customers: Customer[];
   loans: Loan[];
@@ -44,6 +45,9 @@ type Ctx = {
   setUnlocked: (v: boolean) => void;
   lastActiveAt: number;
   touch: () => void;
+  currentOwnerId: string | null;
+  currentEmail: string | null;
+  isAuthenticated: boolean;
 };
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -65,6 +69,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [financeMode, setFinanceMode] = useState<"lending" | "borrowing">("lending");
   const [unlocked, setUnlocked] = useState(false);
   const [lastActiveAt, setLastActiveAt] = useState(Date.now());
+
+  const currentOwnerId = currentUser?.id || null;
+  const currentEmail = currentUser?.email || null;
+  const isAuthenticated = !!currentUser;
 
   const refresh = useCallback(async () => {
     const [s, c, l, p, len, bor, bp, fm, fmon, fp, ast] = await Promise.all([
@@ -96,6 +104,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const saveSettings = useCallback(async (next: AppSettings) => {
+    if (next.ownerId) {
+      await authService.setBiometricPreference(next.ownerId, next.biometricEnabled);
+    }
     await db.saveSettings(next);
     setSettings(next);
   }, []);
@@ -127,35 +138,60 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setSettings({} as AppSettings);
   }, []);
 
-  const switchAccount = useCallback(async (userId: string) => {
-    await authService.setActiveUserId(userId);
-    const users = await authService.listUsers();
-    const user = users.find((u) => u.id === userId) || null;
-    if (user) {
-      db.setOwnerId(user.id);
-      setCurrentUser(user);
-      setUnlocked(false); // Lock screen verification when switching
-      await refresh();
-    }
-  }, [refresh]);
+  const switchAccount = useCallback(async () => {
+    await authService.logout();
+    db.setOwnerId(null);
+    setCurrentUser(null);
+    setUnlocked(false);
+    // WIPE CACHE IMMEDIATELY
+    setCustomers([]);
+    setLoans([]);
+    setPayments([]);
+    setLenders([]);
+    setBorrowed([]);
+    setBorrowedPayments([]);
+    setFamilyMembers([]);
+    setFamilyMoney([]);
+    setFamilyPayments([]);
+    setAssets([]);
+    setSettings({} as AppSettings);
+  }, []);
 
   useEffect(() => {
     (async () => {
       // 1. Run migrations to assign any existing records to the Primary Admin Owner
       await db.migrateOwnerIds();
 
-      // 2. Fetch current active session from secure storage
-      const activeUser = await authService.getActiveUser();
-      if (activeUser) {
-        db.setOwnerId(activeUser.id);
-        setCurrentUser(activeUser);
-        
-        const s = await db.getSettings();
-        if (!s.seeded) {
-          s.seeded = true;
-          await db.saveSettings(s);
+      // 2. Validate current active session from secure storage
+      const isValid = await authService.validateSession();
+      if (isValid) {
+        const activeUser = await authService.getActiveUser();
+        if (activeUser) {
+          db.setOwnerId(activeUser.id);
+          setCurrentUser(activeUser);
+          
+          const s = await db.getSettings();
+          if (!s.seeded) {
+            s.seeded = true;
+            await db.saveSettings(s);
+          }
+          // Sync settings biometric preference with Keychain preference
+          const bioPref = await authService.getBiometricPreference(activeUser.id);
+          if (s.biometricEnabled !== bioPref) {
+            s.biometricEnabled = bioPref;
+            await db.saveSettings(s);
+          }
+          await refresh();
+        } else {
+          await authService.logout();
+          db.setOwnerId(null);
+          setCurrentUser(null);
         }
-        await refresh();
+      } else {
+        // Safe logout - clear active session reference from Keychain if invalid
+        await authService.logout();
+        db.setOwnerId(null);
+        setCurrentUser(null);
       }
       setReady(true);
       // Run daily auto-backup check
@@ -163,20 +199,36 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     })();
   }, [refresh]);
 
-  // Auto-lock on background
+  // Auto-lock immediately when app goes to background
   useEffect(() => {
     const sub = RNAppState.addEventListener("change", (state: AppStateStatus) => {
       if (state !== "active") {
+        setUnlocked(false);
         setLastActiveAt(Date.now());
-      } else {
-        const elapsed = (Date.now() - lastActiveAt) / 1000;
-        if (settings.pinHash && elapsed > (settings.autoLockSeconds ?? 120)) {
-          setUnlocked(false);
-        }
       }
     });
     return () => sub.remove();
-  }, [lastActiveAt, settings.autoLockSeconds, settings.pinHash]);
+  }, []);
+
+  // Redirect to lock screen when app locks
+  useEffect(() => {
+    if (ready && currentUser && !unlocked) {
+      router.replace("/lock");
+    }
+  }, [ready, currentUser, unlocked]);
+
+  // Auto-lock when inactive for selected time in foreground
+  useEffect(() => {
+    if (!unlocked || !currentUser) return;
+    const interval = setInterval(() => {
+      const elapsed = (Date.now() - lastActiveAt) / 1000;
+      const limit = settings.autoLockSeconds ?? 120;
+      if (elapsed > limit) {
+        setUnlocked(false);
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [unlocked, currentUser, lastActiveAt, settings.autoLockSeconds]);
 
   const touch = useCallback(() => setLastActiveAt(Date.now()), []);
 
@@ -207,6 +259,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setUnlocked,
       lastActiveAt,
       touch,
+      currentOwnerId,
+      currentEmail,
+      isAuthenticated,
     }),
     [
       ready,
@@ -231,13 +286,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       unlocked,
       lastActiveAt,
       touch,
+      currentOwnerId,
+      currentEmail,
+      isAuthenticated,
     ],
   );
 
   return (
     <AppCtx.Provider value={value}>
       {ready ? (
-        children
+        <View
+          style={{ flex: 1 }}
+          onStartShouldSetResponderCapture={() => {
+            touch();
+            return false; // Intercept touches to reset inactivity timer, without consuming the touch event
+          }}
+        >
+          {children}
+        </View>
       ) : (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#0B1120" }}>
           <ActivityIndicator color="#10B981" />

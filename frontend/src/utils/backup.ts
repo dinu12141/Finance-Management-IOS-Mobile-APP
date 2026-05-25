@@ -2,11 +2,16 @@ import * as FileSystem from "expo-file-system/legacy";
 import { storage } from "@/src/utils/storage";
 import { db } from "@/src/db/store";
 
-const K_LAST_AUTO_BACKUP = "lend.last_auto_backup.v1";
-
 export async function checkAndRunAutoBackup() {
   try {
+    const activeOwnerId = db.getOwnerId();
+    if (!activeOwnerId) {
+      // No active owner session to backup
+      return;
+    }
+
     const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+    const K_LAST_AUTO_BACKUP = `lend.last_auto_backup.${activeOwnerId}.v1`;
     const lastBackupDate = await storage.getItem<string>(K_LAST_AUTO_BACKUP, "");
 
     if (lastBackupDate === today) {
@@ -24,14 +29,15 @@ export async function checkAndRunAutoBackup() {
       await FileSystem.makeDirectoryAsync(backupsDir, { intermediates: true });
     }
 
-    // Save backup file
-    const filename = `lendbook-autobackup-${today}.json`;
+    // Save backup file scoped by owner ID
+    const filename = `lendbook-autobackup-${activeOwnerId}-${today}.json`;
     const fileUri = backupsDir + filename;
     await FileSystem.writeAsStringAsync(fileUri, json, { encoding: "utf8" });
 
-    // Clean up older auto-backups (keep only the last 7 days)
+    // Clean up older auto-backups for this owner only (keep only the last 7 days)
     const files = await FileSystem.readDirectoryAsync(backupsDir);
-    const backupFiles = files.filter(f => f.startsWith("lendbook-autobackup-") && f.endsWith(".json"));
+    const prefix = `lendbook-autobackup-${activeOwnerId}-`;
+    const backupFiles = files.filter(f => f.startsWith(prefix) && f.endsWith(".json"));
     if (backupFiles.length > 7) {
       // Sort by name (chronological YYYY-MM-DD)
       backupFiles.sort();

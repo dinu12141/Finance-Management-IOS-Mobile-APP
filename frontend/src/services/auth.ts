@@ -45,7 +45,7 @@ export const authService = {
     // If first user, make them PrimaryAdminOwner so they inherit any existing un-owned production records!
     const userId = users.length === 0 ? "owner-primary-admin" : `user-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
 
-    // Store sensitive data in Keychain (SecureStore)
+    // Store sensitive credentials securely in Keychain (SecureStore)
     await storage.secureSet(`auth.user.${userId}.password`, passwordHash);
     await storage.secureSet(`auth.user.${userId}.pin`, pinHash);
     await storage.secureSet(`auth.user.${userId}.salt`, salt);
@@ -58,8 +58,14 @@ export const authService = {
       createdAt: new Date().toISOString(),
     };
 
+    // Store user profile reference securely in Keychain
+    await storage.secureSet(`auth.user.${userId}.profile`, JSON.stringify(newUser));
+
     users.push(newUser);
     await this.saveUsers(users);
+
+    // Auto start secure session for the registered user
+    await this.startSession(userId);
 
     return newUser;
   },
@@ -80,9 +86,53 @@ export const authService = {
       throw new Error("Invalid Email/Phone or Password");
     }
 
-    // Save session in SecureStore (Keychain)
-    await storage.secureSet(K_CURRENT_USER_ID, user.id);
+    // Start secure session
+    await this.startSession(user.id);
+
     return user;
+  },
+
+  async startSession(userId: string): Promise<void> {
+    const sessionToken = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    // Use Keychain for current session details
+    await storage.secureSet(K_CURRENT_USER_ID, userId);
+    await storage.secureSet(`auth.user.${userId}.sessionToken`, sessionToken);
+    await storage.secureSet(`auth.user.${userId}.lastLoggedInAt`, new Date().toISOString());
+    await storage.secureSet(`auth.user.${userId}.deviceTrusted`, true);
+  },
+
+  async validateSession(): Promise<boolean> {
+    try {
+      const userId = await this.getActiveUserId();
+      if (!userId) return false;
+
+      // Validate user profile exists in local profiles list
+      const users = await this.listUsers();
+      const user = users.find((u) => u.id === userId);
+      if (!user) return false;
+
+      // Validate PIN hash and salt exist in Keychain
+      const pinHash = await storage.secureGet(`auth.user.${userId}.pin`, "");
+      const salt = await storage.secureGet(`auth.user.${userId}.salt`, "");
+      if (!pinHash || !salt) return false;
+
+      // Validate session token exists in Keychain
+      const sessionToken = await storage.secureGet(`auth.user.${userId}.sessionToken`, "");
+      if (!sessionToken) return false;
+
+      // Validate device is trusted
+      const deviceTrusted = await storage.secureGet(`auth.user.${userId}.deviceTrusted`, false);
+      if (!deviceTrusted) return false;
+
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  async hasPin(userId: string): Promise<boolean> {
+    const pin = await storage.secureGet(`auth.user.${userId}.pin`, "");
+    return !!pin;
   },
 
   async verifyPin(userId: string, pin: string): Promise<boolean> {
@@ -114,10 +164,22 @@ export const authService = {
   },
 
   async logout(): Promise<void> {
+    const userId = await this.getActiveUserId();
+    if (userId) {
+      await storage.secureRemove(`auth.user.${userId}.sessionToken`);
+    }
     await storage.secureRemove(K_CURRENT_USER_ID);
   },
 
   async setActiveUserId(userId: string): Promise<void> {
     await storage.secureSet(K_CURRENT_USER_ID, userId);
+  },
+
+  async getBiometricPreference(userId: string): Promise<boolean> {
+    return (await storage.secureGet(`auth.user.${userId}.biometricEnabled`, false)) ?? false;
+  },
+
+  async setBiometricPreference(userId: string, enabled: boolean): Promise<void> {
+    await storage.secureSet(`auth.user.${userId}.biometricEnabled`, enabled);
   }
 };

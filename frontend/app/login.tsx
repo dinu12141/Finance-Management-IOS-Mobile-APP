@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, ScrollView, Alert, KeyboardAvoidingView, Platform, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
@@ -23,16 +23,22 @@ export default function Login() {
   const [usePassword, setUsePassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const { selectUserId } = useLocalSearchParams<{ selectUserId?: string }>();
+
   useEffect(() => {
     (async () => {
       const list = await authService.listUsers();
       setUsers(list);
       if (list.length > 0) {
-        setSelectedUser(list[0]);
-        setEmail(list[0].email);
+        const target = list.find((u) => u.id === selectUserId) || list[0];
+        setSelectedUser(target);
+        setEmail(target.email);
+        if (selectUserId) {
+          setUsePassword(true); // Force password login on manual account switch
+        }
       }
     })();
-  }, []);
+  }, [selectUserId]);
 
   async function handleLogin() {
     setLoading(true);
@@ -50,8 +56,8 @@ export default function Login() {
           setLoading(false);
           return;
         }
-        // Set session
-        await authService.setActiveUserId(selectedUser.id);
+        // Start secure session
+        await authService.startSession(selectedUser.id);
         db.setOwnerId(selectedUser.id);
         setCurrentUser(selectedUser);
         setUnlocked(true);

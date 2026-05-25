@@ -8,6 +8,7 @@ import { useApp } from "@/src/state/AppState";
 import { FormField } from "@/src/components/FormField";
 import { PrimaryButton } from "@/src/components/PrimaryButton";
 import { authService } from "@/src/services/auth";
+import { hashPin } from "@/src/services/pin";
 import { Ionicons } from "@expo/vector-icons";
 
 const ONBOARD_IMG =
@@ -61,13 +62,16 @@ export default function Onboarding() {
       // 1. Register the user (as first user, will receive "owner-primary-admin" ID)
       const user = await authService.registerUser(name, email, password, pin);
       
-      // 2. Set current user context
+      // 2. Calculate hashed PIN for settings
+      const hashedPin = hashPin(pin, user.pinSalt);
+
+      // 3. Set current user context
       setCurrentUser(user);
       
-      // 3. Save initial user settings
+      // 4. Save initial user settings
       const initialSettings = {
         ownerId: user.id,
-        pinHash: pin, // placeholder to trigger PIN lock
+        pinHash: hashedPin, // hashed PIN
         pinSalt: user.pinSalt,
         biometricEnabled: false,
         autoLockSeconds: 120,

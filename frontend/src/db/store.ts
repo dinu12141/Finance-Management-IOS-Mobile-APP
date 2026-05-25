@@ -1,4 +1,5 @@
 import { storage } from "@/src/utils/storage";
+import { OwnerGuard } from "@/src/security/OwnerGuard";
 import {
   AppSettings,
   Customer,
@@ -101,16 +102,20 @@ export const db = {
   async getCustomer(id: string): Promise<Customer | null> {
     if (!activeOwnerId) return null;
     const arr = await readArr<Customer>(K_CUSTOMERS);
-    return arr.find((c) => c.id === id && c.ownerId === activeOwnerId && !c.deleted) ?? null;
+    const item = arr.find((c) => c.id === id && !c.deleted) ?? null;
+    if (item) {
+      OwnerGuard.assertCanRead(item.ownerId, activeOwnerId);
+    }
+    return item;
   },
   async saveCustomer(c: Customer) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<Customer>(K_CUSTOMERS);
-    const record = { ...c, ownerId: activeOwnerId };
     const idx = arr.findIndex((x) => x.id === c.id);
-    if (idx >= 0 && arr[idx].ownerId !== activeOwnerId) {
-      throw new Error("Access denied");
+    if (idx >= 0) {
+      OwnerGuard.assertCanWrite(arr[idx].ownerId, activeOwnerId);
     }
+    const record = { ...c, ownerId: activeOwnerId };
     if (idx >= 0) arr[idx] = record;
     else arr.unshift(record);
     await writeArr(K_CUSTOMERS, arr);
@@ -120,7 +125,7 @@ export const db = {
     const arr = await readArr<Customer>(K_CUSTOMERS);
     const idx = arr.findIndex((x) => x.id === id);
     if (idx >= 0) {
-      if (arr[idx].ownerId !== activeOwnerId) throw new Error("Access denied");
+      OwnerGuard.assertCanDelete(arr[idx].ownerId, activeOwnerId);
       arr[idx].deleted = true;
       await writeArr(K_CUSTOMERS, arr);
     }
@@ -135,7 +140,11 @@ export const db = {
   async getLoan(id: string): Promise<Loan | null> {
     if (!activeOwnerId) return null;
     const arr = await readArr<Loan>(K_LOANS);
-    return arr.find((l) => l.id === id && l.ownerId === activeOwnerId && !l.deleted) ?? null;
+    const item = arr.find((l) => l.id === id && !l.deleted) ?? null;
+    if (item) {
+      OwnerGuard.assertCanRead(item.ownerId, activeOwnerId);
+    }
+    return item;
   },
   async listLoansByCustomer(customerId: string): Promise<Loan[]> {
     if (!activeOwnerId) return [];
@@ -145,11 +154,11 @@ export const db = {
   async saveLoan(l: Loan) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<Loan>(K_LOANS);
-    const record = { ...l, ownerId: activeOwnerId };
     const idx = arr.findIndex((x) => x.id === l.id);
-    if (idx >= 0 && arr[idx].ownerId !== activeOwnerId) {
-      throw new Error("Access denied");
+    if (idx >= 0) {
+      OwnerGuard.assertCanWrite(arr[idx].ownerId, activeOwnerId);
     }
+    const record = { ...l, ownerId: activeOwnerId };
     if (idx >= 0) arr[idx] = record;
     else arr.unshift(record);
     await writeArr(K_LOANS, arr);
@@ -159,7 +168,7 @@ export const db = {
     const arr = await readArr<Loan>(K_LOANS);
     const idx = arr.findIndex((x) => x.id === id);
     if (idx >= 0) {
-      if (arr[idx].ownerId !== activeOwnerId) throw new Error("Access denied");
+      OwnerGuard.assertCanDelete(arr[idx].ownerId, activeOwnerId);
       arr[idx].deleted = true;
       await writeArr(K_LOANS, arr);
     }
@@ -186,11 +195,11 @@ export const db = {
   async savePayment(p: Payment) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<Payment>(K_PAYMENTS);
-    const record = { ...p, ownerId: activeOwnerId };
     const idx = arr.findIndex((x) => x.id === p.id);
-    if (idx >= 0 && arr[idx].ownerId !== activeOwnerId) {
-      throw new Error("Access denied");
+    if (idx >= 0) {
+      OwnerGuard.assertCanWrite(arr[idx].ownerId, activeOwnerId);
     }
+    const record = { ...p, ownerId: activeOwnerId };
     if (idx >= 0) arr[idx] = record;
     else arr.unshift(record);
     await writeArr(K_PAYMENTS, arr);
@@ -200,7 +209,7 @@ export const db = {
     const arr = await readArr<Payment>(K_PAYMENTS);
     const idx = arr.findIndex((x) => x.id === id);
     if (idx >= 0) {
-      if (arr[idx].ownerId !== activeOwnerId) throw new Error("Access denied");
+      OwnerGuard.assertCanDelete(arr[idx].ownerId, activeOwnerId);
       arr[idx].deleted = true;
       await writeArr(K_PAYMENTS, arr);
     }
@@ -215,16 +224,20 @@ export const db = {
   async getLender(id: string): Promise<Lender | null> {
     if (!activeOwnerId) return null;
     const arr = await readArr<Lender>(K_LENDERS);
-    return arr.find((l) => l.id === id && l.ownerId === activeOwnerId && !l.deleted) ?? null;
+    const item = arr.find((l) => l.id === id && !l.deleted) ?? null;
+    if (item) {
+      OwnerGuard.assertCanRead(item.ownerId, activeOwnerId);
+    }
+    return item;
   },
   async saveLender(l: Lender) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<Lender>(K_LENDERS);
-    const record = { ...l, ownerId: activeOwnerId };
     const idx = arr.findIndex((x) => x.id === l.id);
-    if (idx >= 0 && arr[idx].ownerId !== activeOwnerId) {
-      throw new Error("Access denied");
+    if (idx >= 0) {
+      OwnerGuard.assertCanWrite(arr[idx].ownerId, activeOwnerId);
     }
+    const record = { ...l, ownerId: activeOwnerId };
     if (idx >= 0) arr[idx] = record;
     else arr.unshift(record);
     await writeArr(K_LENDERS, arr);
@@ -234,7 +247,7 @@ export const db = {
     const arr = await readArr<Lender>(K_LENDERS);
     const idx = arr.findIndex((x) => x.id === id);
     if (idx >= 0) {
-      if (arr[idx].ownerId !== activeOwnerId) throw new Error("Access denied");
+      OwnerGuard.assertCanDelete(arr[idx].ownerId, activeOwnerId);
       arr[idx].deleted = true;
       await writeArr(K_LENDERS, arr);
     }
@@ -249,7 +262,11 @@ export const db = {
   async getBorrowed(id: string): Promise<BorrowedMoney | null> {
     if (!activeOwnerId) return null;
     const arr = await readArr<BorrowedMoney>(K_BORROWED);
-    return arr.find((b) => b.id === id && b.ownerId === activeOwnerId && !b.deleted) ?? null;
+    const item = arr.find((b) => b.id === id && !b.deleted) ?? null;
+    if (item) {
+      OwnerGuard.assertCanRead(item.ownerId, activeOwnerId);
+    }
+    return item;
   },
   async listBorrowedByLender(lenderId: string): Promise<BorrowedMoney[]> {
     if (!activeOwnerId) return [];
@@ -259,11 +276,11 @@ export const db = {
   async saveBorrowed(b: BorrowedMoney) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<BorrowedMoney>(K_BORROWED);
-    const record = { ...b, ownerId: activeOwnerId };
     const idx = arr.findIndex((x) => x.id === b.id);
-    if (idx >= 0 && arr[idx].ownerId !== activeOwnerId) {
-      throw new Error("Access denied");
+    if (idx >= 0) {
+      OwnerGuard.assertCanWrite(arr[idx].ownerId, activeOwnerId);
     }
+    const record = { ...b, ownerId: activeOwnerId };
     if (idx >= 0) arr[idx] = record;
     else arr.unshift(record);
     await writeArr(K_BORROWED, arr);
@@ -273,7 +290,7 @@ export const db = {
     const arr = await readArr<BorrowedMoney>(K_BORROWED);
     const idx = arr.findIndex((x) => x.id === id);
     if (idx >= 0) {
-      if (arr[idx].ownerId !== activeOwnerId) throw new Error("Access denied");
+      OwnerGuard.assertCanDelete(arr[idx].ownerId, activeOwnerId);
       arr[idx].deleted = true;
       await writeArr(K_BORROWED, arr);
     }
@@ -300,11 +317,11 @@ export const db = {
   async saveBorrowedPayment(p: BorrowedPayment) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<BorrowedPayment>(K_BORROWED_PAYMENTS);
-    const record = { ...p, ownerId: activeOwnerId };
     const idx = arr.findIndex((x) => x.id === p.id);
-    if (idx >= 0 && arr[idx].ownerId !== activeOwnerId) {
-      throw new Error("Access denied");
+    if (idx >= 0) {
+      OwnerGuard.assertCanWrite(arr[idx].ownerId, activeOwnerId);
     }
+    const record = { ...p, ownerId: activeOwnerId };
     if (idx >= 0) arr[idx] = record;
     else arr.unshift(record);
     await writeArr(K_BORROWED_PAYMENTS, arr);
@@ -314,7 +331,7 @@ export const db = {
     const arr = await readArr<BorrowedPayment>(K_BORROWED_PAYMENTS);
     const idx = arr.findIndex((x) => x.id === id);
     if (idx >= 0) {
-      if (arr[idx].ownerId !== activeOwnerId) throw new Error("Access denied");
+      OwnerGuard.assertCanDelete(arr[idx].ownerId, activeOwnerId);
       arr[idx].deleted = true;
       await writeArr(K_BORROWED_PAYMENTS, arr);
     }
@@ -346,18 +363,22 @@ export const db = {
   async getFamilyMember(id: string): Promise<FamilyMember | null> {
     if (!activeOwnerId) return null;
     const arr = await readArr<FamilyMember>(K_FAMILY_MEMBERS);
-    return arr.find((f) => f.id === id && f.ownerId === activeOwnerId && !f.deleted) ?? null;
+    const item = arr.find((f) => f.id === id && !f.deleted) ?? null;
+    if (item) {
+      OwnerGuard.assertCanRead(item.ownerId, activeOwnerId);
+    }
+    return item;
   },
   async saveFamilyMember(f: FamilyMember) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<FamilyMember>(K_FAMILY_MEMBERS);
-    const record = { ...f, ownerId: activeOwnerId };
     const idx = arr.findIndex((x) => x.id === f.id);
-    if (idx >= 0 && arr[idx].ownerId !== activeOwnerId) {
-      throw new Error("Access denied");
+    if (idx >= 0) {
+      OwnerGuard.assertCanWrite(arr[idx].ownerId, activeOwnerId);
     }
+    const record = { ...f, ownerId: activeOwnerId };
     if (idx >= 0) arr[idx] = record;
-    else arr.unshift(f);
+    else arr.unshift(record);
     await writeArr(K_FAMILY_MEMBERS, arr);
   },
   async softDeleteFamilyMember(id: string) {
@@ -365,7 +386,7 @@ export const db = {
     const arr = await readArr<FamilyMember>(K_FAMILY_MEMBERS);
     const idx = arr.findIndex((x) => x.id === id);
     if (idx >= 0) {
-      if (arr[idx].ownerId !== activeOwnerId) throw new Error("Access denied");
+      OwnerGuard.assertCanDelete(arr[idx].ownerId, activeOwnerId);
       arr[idx].deleted = true;
       await writeArr(K_FAMILY_MEMBERS, arr);
     }
@@ -380,7 +401,11 @@ export const db = {
   async getFamilyMoney(id: string): Promise<FamilyMoneyRecord | null> {
     if (!activeOwnerId) return null;
     const arr = await readArr<FamilyMoneyRecord>(K_FAMILY_MONEY);
-    return arr.find((b) => b.id === id && b.ownerId === activeOwnerId && !b.deleted) ?? null;
+    const item = arr.find((b) => b.id === id && !b.deleted) ?? null;
+    if (item) {
+      OwnerGuard.assertCanRead(item.ownerId, activeOwnerId);
+    }
+    return item;
   },
   async listFamilyMoneyByMember(familyMemberId: string): Promise<FamilyMoneyRecord[]> {
     if (!activeOwnerId) return [];
@@ -390,11 +415,11 @@ export const db = {
   async saveFamilyMoney(b: FamilyMoneyRecord) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<FamilyMoneyRecord>(K_FAMILY_MONEY);
-    const record = { ...b, ownerId: activeOwnerId };
     const idx = arr.findIndex((x) => x.id === b.id);
-    if (idx >= 0 && arr[idx].ownerId !== activeOwnerId) {
-      throw new Error("Access denied");
+    if (idx >= 0) {
+      OwnerGuard.assertCanWrite(arr[idx].ownerId, activeOwnerId);
     }
+    const record = { ...b, ownerId: activeOwnerId };
     if (idx >= 0) arr[idx] = record;
     else arr.unshift(record);
     await writeArr(K_FAMILY_MONEY, arr);
@@ -404,7 +429,7 @@ export const db = {
     const arr = await readArr<FamilyMoneyRecord>(K_FAMILY_MONEY);
     const idx = arr.findIndex((x) => x.id === id);
     if (idx >= 0) {
-      if (arr[idx].ownerId !== activeOwnerId) throw new Error("Access denied");
+      OwnerGuard.assertCanDelete(arr[idx].ownerId, activeOwnerId);
       arr[idx].deleted = true;
       await writeArr(K_FAMILY_MONEY, arr);
     }
@@ -431,13 +456,13 @@ export const db = {
   async saveFamilyPayment(p: FamilyPayment) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<FamilyPayment>(K_FAMILY_PAYMENTS);
-    const record = { ...p, ownerId: activeOwnerId };
     const idx = arr.findIndex((x) => x.id === p.id);
-    if (idx >= 0 && arr[idx].ownerId !== activeOwnerId) {
-      throw new Error("Access denied");
+    if (idx >= 0) {
+      OwnerGuard.assertCanWrite(arr[idx].ownerId, activeOwnerId);
     }
+    const record = { ...p, ownerId: activeOwnerId };
     if (idx >= 0) arr[idx] = record;
-    else arr.unshift(p);
+    else arr.unshift(record);
     await writeArr(K_FAMILY_PAYMENTS, arr);
   },
   async softDeleteFamilyPayment(id: string) {
@@ -445,7 +470,7 @@ export const db = {
     const arr = await readArr<FamilyPayment>(K_FAMILY_PAYMENTS);
     const idx = arr.findIndex((x) => x.id === id);
     if (idx >= 0) {
-      if (arr[idx].ownerId !== activeOwnerId) throw new Error("Access denied");
+      OwnerGuard.assertCanDelete(arr[idx].ownerId, activeOwnerId);
       arr[idx].deleted = true;
       await writeArr(K_FAMILY_PAYMENTS, arr);
     }
@@ -460,16 +485,20 @@ export const db = {
   async getAsset(id: string): Promise<Asset | null> {
     if (!activeOwnerId) return null;
     const arr = await readArr<Asset>(K_ASSETS);
-    return arr.find((a) => a.id === id && a.ownerId === activeOwnerId && !a.deleted) ?? null;
+    const item = arr.find((a) => a.id === id && !a.deleted) ?? null;
+    if (item) {
+      OwnerGuard.assertCanRead(item.ownerId, activeOwnerId);
+    }
+    return item;
   },
   async saveAsset(a: Asset) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<Asset>(K_ASSETS);
-    const record = { ...a, ownerId: activeOwnerId };
     const idx = arr.findIndex((x) => x.id === a.id);
-    if (idx >= 0 && arr[idx].ownerId !== activeOwnerId) {
-      throw new Error("Access denied");
+    if (idx >= 0) {
+      OwnerGuard.assertCanWrite(arr[idx].ownerId, activeOwnerId);
     }
+    const record = { ...a, ownerId: activeOwnerId };
     if (idx >= 0) arr[idx] = record;
     else arr.unshift(record);
     await writeArr(K_ASSETS, arr);
@@ -479,7 +508,7 @@ export const db = {
     const arr = await readArr<Asset>(K_ASSETS);
     const idx = arr.findIndex((x) => x.id === id);
     if (idx >= 0) {
-      if (arr[idx].ownerId !== activeOwnerId) throw new Error("Access denied");
+      OwnerGuard.assertCanDelete(arr[idx].ownerId, activeOwnerId);
       arr[idx].deleted = true;
       await writeArr(K_ASSETS, arr);
     }

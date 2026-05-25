@@ -61,6 +61,8 @@ export interface AppSettings {
   pinHash?: string;
   pinSalt?: string;
   biometricEnabled: boolean;
+  devicePasscodeFallback?: boolean;
+  requirePinAfterBioFailure?: boolean;
   autoLockSeconds: number;
   currency: string; // symbol
   currencyCode: string; // LKR
@@ -75,6 +77,8 @@ export interface AppSettings {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   biometricEnabled: false,
+  devicePasscodeFallback: true,
+  requirePinAfterBioFailure: false,
   autoLockSeconds: 120,
   currency: "\u20A8", // ₨
   currencyCode: "LKR",

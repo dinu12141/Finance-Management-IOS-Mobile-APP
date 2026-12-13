@@ -36,6 +36,11 @@ export default function AssetDetail() {
   const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
   const [location, setLocation] = useState("");
   const [ownershipStatus, setOwnershipStatus] = useState<"owned" | "financed" | "leased" | "other">("owned");
+  const [deedNo, setDeedNo] = useState("");
+  const [landSize, setLandSize] = useState("");
+  const [rentalIncome, setRentalIncome] = useState("");
+  const [customPropLabel, setCustomPropLabel] = useState("");
+  const [customPropValue, setCustomPropValue] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -63,6 +68,14 @@ export default function AssetDetail() {
     }
 
     setSaving(true);
+    const customFields: Record<string, string> = {};
+    if (deedNo.trim()) customFields["Deed / Reg No"] = deedNo.trim();
+    if (landSize.trim()) customFields["Size / Weight / Specs"] = landSize.trim();
+    if (rentalIncome.trim()) customFields["Monthly Income"] = rentalIncome.trim();
+    if (customPropLabel.trim() && customPropValue.trim()) {
+      customFields[customPropLabel.trim()] = customPropValue.trim();
+    }
+
     const assetId = "ast_" + Math.random().toString(36).slice(2, 10);
     const newAsset: Asset = {
       id: assetId,
@@ -73,6 +86,7 @@ export default function AssetDetail() {
       purchaseDate: purchaseDate.trim() || new Date().toISOString(),
       location: location.trim() || undefined,
       ownershipStatus,
+      customFields: Object.keys(customFields).length > 0 ? customFields : undefined,
       notes: notes.trim() || undefined,
       valueUpdatedDate: new Date().toISOString(),
       valueHistory: [
@@ -209,6 +223,18 @@ export default function AssetDetail() {
             />
           </View>
 
+          <FormField label="Deed / Reg / Reference No (Optional)" value={deedNo} onChangeText={setDeedNo} placeholder="e.g. Deed 4521 / WP CAB-1234" />
+          <FormField label="Land Size / Weight / Specs (Optional)" value={landSize} onChangeText={setLandSize} placeholder="e.g. 15 Perches / 24g 22K" />
+          <FormField label="Monthly Return / Rental Income (Optional)" value={rentalIncome} onChangeText={setRentalIncome} placeholder="e.g. 45000" keyboardType="decimal-pad" />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <FormField label="Custom Field Name" value={customPropLabel} onChangeText={setCustomPropLabel} placeholder="e.g. District" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <FormField label="Custom Field Value" value={customPropValue} onChangeText={setCustomPropValue} placeholder="e.g. Colombo" />
+            </View>
+          </View>
+
           <FormField label="Notes" value={notes} onChangeText={setNotes} placeholder="Additional info" multiline testID="ast-notes" />
 
           <PrimaryButton title="Save Asset" onPress={handleCreateAsset} disabled={saving} testID="save-asset-btn" />
@@ -258,8 +284,19 @@ export default function AssetDetail() {
           <InfoRow label="Purchase Value" value={<Currency amount={currentAsset.purchaseValue} />} theme={theme} />
           <InfoRow label="Purchase Date" value={new Date(currentAsset.purchaseDate).toLocaleDateString()} theme={theme} />
           {currentAsset.location ? <InfoRow label="Location" value={currentAsset.location} theme={theme} /> : null}
+          {currentAsset.customFields && Object.entries(currentAsset.customFields).map(([k, v]) => (
+            <InfoRow key={k} label={k} value={v} theme={theme} />
+          ))}
           {currentAsset.notes ? <InfoRow label="Notes" value={currentAsset.notes} theme={theme} /> : null}
         </View>
+
+        <PrimaryButton
+          title="Investment Plan & Variable Schedule"
+          icon="calendar"
+          variant="secondary"
+          onPress={() => router.push(`/assets/investment-plan?assetId=${currentAsset.id}` as any)}
+          style={{ marginTop: 14 }}
+        />
 
         {/* Update Value Form Toggle */}
         {!showUpdateValForm ? (

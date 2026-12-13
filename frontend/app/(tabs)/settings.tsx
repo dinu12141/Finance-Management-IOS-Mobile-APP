@@ -16,6 +16,7 @@ import { PrimaryButton } from "@/src/components/PrimaryButton";
 import { generateSalt, hashPin, verifyPin } from "@/src/services/pin";
 import { rescheduleAll, ensurePermission, cancelAll } from "@/src/services/notifications";
 import { authService, UserProfile } from "@/src/services/auth";
+import { pullFromSupabase, syncLocalToSupabase } from "@/src/services/cloudSync";
 
 export default function Settings() {
   const theme = useTheme();
@@ -29,6 +30,9 @@ export default function Settings() {
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
   const [otherUsers, setOtherUsers] = useState<UserProfile[]>([]);
+  const [cloudEmail, setCloudEmail] = useState("admin@lendbook.lk");
+  const [cloudPass, setCloudPass] = useState("");
+  const [cloudSyncing, setCloudSyncing] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -468,6 +472,42 @@ export default function Settings() {
       <Section title="Reminders" theme={theme}>
         {rowSwitch("Due-date notifications", settings.notificationsEnabled, toggleNotifications, "set-notifications")}
         <PrimaryButton title="Reschedule reminders now" icon="notifications" variant="secondary" onPress={rescheduleNow} testID="reschedule-now" />
+      </Section>
+
+      <Section title="Supabase Cloud Sync" theme={theme}>
+        <FormField label="Cloud Email" value={cloudEmail} onChangeText={setCloudEmail} autoCapitalize="none" keyboardType="email-address" />
+        <FormField label="Cloud Password" value={cloudPass} onChangeText={setCloudPass} secureTextEntry placeholder="Enter Supabase password" />
+        <PrimaryButton
+          title={cloudSyncing ? "Syncing..." : "Pull Cloud Data to Mobile"}
+          icon="cloud-download"
+          disabled={cloudSyncing}
+          onPress={async () => {
+            setCloudSyncing(true);
+            try {
+              const res = await pullFromSupabase(cloudEmail, cloudPass);
+              await refresh();
+              Alert.alert(res.ok ? "Synced" : "Error", res.message);
+            } finally {
+              setCloudSyncing(false);
+            }
+          }}
+        />
+        <View style={{ height: 10 }} />
+        <PrimaryButton
+          title={cloudSyncing ? "Syncing..." : "Push Mobile Data to Cloud"}
+          icon="cloud-upload"
+          variant="secondary"
+          disabled={cloudSyncing}
+          onPress={async () => {
+            setCloudSyncing(true);
+            try {
+              const res = await syncLocalToSupabase(cloudEmail, cloudPass);
+              Alert.alert(res.ok ? "Synced" : "Error", res.message);
+            } finally {
+              setCloudSyncing(false);
+            }
+          }}
+        />
       </Section>
 
       <Section title="Data" theme={theme}>

@@ -14,6 +14,8 @@ import {
   FamilyMoneyRecord,
   FamilyPayment,
   Asset,
+  Account,
+  Expense,
 } from "@/src/db/models";
 import { rescheduleAll } from "@/src/services/notifications";
 import { checkAndRunAutoBackup } from "@/src/utils/backup";
@@ -37,6 +39,8 @@ type Ctx = {
   familyMoney: FamilyMoneyRecord[];
   familyPayments: FamilyPayment[];
   assets: Asset[];
+  accounts: Account[];
+  expenses: Expense[];
   financeMode: "lending" | "borrowing";
   setFinanceMode: (mode: "lending" | "borrowing") => void;
   refresh: () => Promise<void>;
@@ -66,6 +70,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [familyMoney, setFamilyMoney] = useState<FamilyMoneyRecord[]>([]);
   const [familyPayments, setFamilyPayments] = useState<FamilyPayment[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
   const [financeMode, setFinanceMode] = useState<"lending" | "borrowing">("lending");
   const [unlocked, setUnlocked] = useState(false);
   const [lastActiveAt, setLastActiveAt] = useState(Date.now());
@@ -75,7 +81,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const isAuthenticated = !!currentUser;
 
   const refresh = useCallback(async () => {
-    const [s, c, l, p, len, bor, bp, fm, fmon, fp, ast] = await Promise.all([
+    const [s, c, l, p, len, bor, bp, fm, fmon, fp, ast, accs, exps] = await Promise.all([
       db.getSettings(),
       db.listCustomers(),
       db.listLoans(),
@@ -87,6 +93,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       db.listFamilyMoney(),
       db.listFamilyPayments(),
       db.listAssets(),
+      db.listAccounts(),
+      db.listExpenses(),
     ]);
     setSettings(s);
     setCustomers(c);
@@ -99,6 +107,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setFamilyMoney(fmon);
     setFamilyPayments(fp);
     setAssets(ast);
+    setAccounts(accs);
+    setExpenses(exps);
     // schedule due reminders in background; don't block UI
     rescheduleAll(l, c, p, s).catch(() => {});
   }, []);
@@ -135,7 +145,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setFamilyMoney([]);
     setFamilyPayments([]);
     setAssets([]);
+    setAccounts([]);
+    setExpenses([]);
     setSettings({} as AppSettings);
+    router.replace("/login");
   }, []);
 
   const switchAccount = useCallback(async () => {
@@ -154,7 +167,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setFamilyMoney([]);
     setFamilyPayments([]);
     setAssets([]);
+    setAccounts([]);
+    setExpenses([]);
     setSettings({} as AppSettings);
+    router.replace("/login");
   }, []);
 
   useEffect(() => {
@@ -251,6 +267,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       familyMoney,
       familyPayments,
       assets,
+      accounts,
+      expenses,
       financeMode,
       setFinanceMode,
       refresh,
@@ -280,6 +298,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       familyMoney,
       familyPayments,
       assets,
+      accounts,
+      expenses,
       financeMode,
       refresh,
       saveSettings,

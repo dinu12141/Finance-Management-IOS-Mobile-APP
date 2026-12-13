@@ -51,7 +51,10 @@ export default function Customers() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 12 }}>
-        <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 24 }}>
+        <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
+          LendBook
+        </Text>
+        <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 28, marginTop: 2 }}>
           Customers
         </Text>
         <View style={[styles.search, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>

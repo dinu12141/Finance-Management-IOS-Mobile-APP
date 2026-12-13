@@ -95,28 +95,23 @@ export default function Login() {
         contentContainerStyle={{ padding: 24, paddingTop: insets.top + 40, paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ alignItems: "center", marginBottom: 24 }}>
-          <View
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: 36,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: theme.colors.primary + "22",
-              borderColor: theme.colors.primary + "44",
-              borderWidth: 1.5,
-              marginBottom: 16,
-            }}
-          >
-            <Ionicons name="shield-checkmark" size={36} color={theme.colors.primary} />
+        <View style={{ marginBottom: 18 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 }}>
+            <View style={{ width: 32, height: 32, borderRadius: 8, borderWidth: 1.5, borderColor: theme.colors.primary, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="document-text-outline" size={18} color={theme.colors.primary} />
+            </View>
+            <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 20 }}>
+              LendBook
+            </Text>
           </View>
-          <Text style={[styles.title, { color: theme.colors.textPrimary, fontFamily: theme.fonts.heading }]}>
-            Secure Login
-          </Text>
-          <Text style={[styles.sub, { color: theme.colors.textSecondary, fontFamily: theme.fonts.body }]}>
-            Local-First Encryption Vault
-          </Text>
+          <View style={{ backgroundColor: "#0B192C", borderRadius: 18, padding: 20 }}>
+            <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.heading, fontSize: 22 }}>
+              Welcome to LendBook
+            </Text>
+            <Text style={{ color: "#CBD5E1", fontFamily: theme.fonts.body, fontSize: 13, marginTop: 6, lineHeight: 19 }}>
+              Your local-first finance vault for loans, payables, and family money.
+            </Text>
+          </View>
         </View>
 
         {/* Profiles section if users exist */}

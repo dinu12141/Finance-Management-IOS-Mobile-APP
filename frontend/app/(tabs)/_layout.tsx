@@ -1,8 +1,7 @@
 import React from "react";
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { useColorScheme } from "react-native";
-import { palette } from "@/src/theme";
+import { useTheme } from "@/src/theme";
 
 const iconDashboard = (props: { focused: boolean; color: string; size: number }) => (
   <Ionicons name={props.focused ? "grid" : "grid-outline"} size={props.size} color={props.color} />
@@ -33,14 +32,19 @@ const iconMore = (props: { focused: boolean; color: string; size: number }) => (
 );
 
 export default function TabsLayout() {
-  const scheme = useColorScheme();
-  const colors = scheme === "light" ? palette.light : palette.dark;
+  const { colors } = useTheme();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
+        tabBarActiveBackgroundColor: colors.mintSoft,
+        tabBarItemStyle: {
+          borderRadius: 12,
+          marginHorizontal: 4,
+          marginVertical: 4,
+        },
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,

@@ -13,6 +13,11 @@ import {
   FamilyMoneyRecord,
   FamilyPayment,
   Asset,
+  Account,
+  AccountTransaction,
+  Expense,
+  InvestmentPlan,
+  InvestmentScheduleItem,
 } from "./models";
 
 const K_CUSTOMERS = "lend.customers.v1";
@@ -28,6 +33,11 @@ const K_FAMILY_MEMBERS = "lend.family_members.v1";
 const K_FAMILY_MONEY = "lend.family_money.v1";
 const K_FAMILY_PAYMENTS = "lend.family_payments.v1";
 const K_ASSETS = "lend.assets.v1";
+const K_ACCOUNTS = "lend.accounts.v1";
+const K_ACCOUNT_TX = "lend.account_tx.v1";
+const K_EXPENSES = "lend.expenses.v1";
+const K_INV_PLANS = "lend.inv_plans.v1";
+const K_INV_SCHEDULES = "lend.inv_schedules.v1";
 
 async function readArr<T>(key: string): Promise<T[]> {
   const raw = await storage.getItem<string>(key, "");
@@ -512,6 +522,243 @@ export const db = {
       arr[idx].deleted = true;
       await writeArr(K_ASSETS, arr);
     }
+  },
+
+  // --- ACCOUNTS & LEDGER ---
+  async listAccounts(): Promise<Account[]> {
+    if (!activeOwnerId) return [];
+    const arr = await readArr<Account>(K_ACCOUNTS);
+    return arr.filter((a) => a.ownerId === activeOwnerId && !a.deleted);
+  },
+  async getAccount(id: string): Promise<Account | null> {
+    if (!activeOwnerId) return null;
+    const arr = await readArr<Account>(K_ACCOUNTS);
+    const item = arr.find((a) => a.id === id && !a.deleted) ?? null;
+    if (item) OwnerGuard.assertCanRead(item.ownerId, activeOwnerId);
+    return item;
+  },
+  async saveAccount(acc: Account) {
+    if (!activeOwnerId) throw new Error("No active owner session");
+    const arr = await readArr<Account>(K_ACCOUNTS);
+    const idx = arr.findIndex((x) => x.id === acc.id);
+    if (idx >= 0) OwnerGuard.assertCanWrite(arr[idx].ownerId, activeOwnerId);
+    const record = { ...acc, ownerId: activeOwnerId, updatedAt: new Date().toISOString() };
+    if (idx >= 0) {
+      arr[idx] = record;
+    } else {
+      arr.unshift(record);
+      // Record opening balance in ledger
+      if (record.openingBalance !== 0) {
+        const txArr = await readArr<AccountTransaction>(K_ACCOUNT_TX);
+        txArr.unshift({
+          id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          ownerId: activeOwnerId,
+          accountId: record.id,
+          direction: "inflow",
+          transactionMode: record.accountType === "credit" ? "credit" : "debit",
+          amount: Math.abs(record.openingBalance),
+          balanceAfter: record.currentBalance,
+          referenceType: "opening",
+          description: `Opening balance for ${record.name}`,
+          txDate: record.createdAt,
+          createdAt: new Date().toISOString(),
+        });
+        await writeArr(K_ACCOUNT_TX, txArr);
+      }
+    }
+    await writeArr(K_ACCOUNTS, arr);
+  },
+  async softDeleteAccount(id: string) {
+    if (!activeOwnerId) throw new Error("No active owner session");
+    const arr = await readArr<Account>(K_ACCOUNTS);
+    const idx = arr.findIndex((x) => x.id === id);
+    if (idx >= 0) {
+      OwnerGuard.assertCanDelete(arr[idx].ownerId, activeOwnerId);
+      arr[idx].deleted = true;
+      await writeArr(K_ACCOUNTS, arr);
+    }
+  },
+  async listAccountTransactions(accountId?: string): Promise<AccountTransaction[]> {
+    if (!activeOwnerId) return [];
+    const arr = await readArr<AccountTransaction>(K_ACCOUNT_TX);
+    return arr
+      .filter((t) => t.ownerId === activeOwnerId && (!accountId || t.accountId === accountId))
+      .sort((a, b) => (a.txDate < b.txDate ? 1 : -1));
+  },
+
+  // --- EXPENSES ---
+  async listExpenses(): Promise<Expense[]> {
+    if (!activeOwnerId) return [];
+    const arr = await readArr<Expense>(K_EXPENSES);
+    return arr
+      .filter((e) => e.ownerId === activeOwnerId && !e.deleted)
+      .sort((a, b) => (a.expenseDate < b.expenseDate ? 1 : -1));
+  },
+  async recordExpenseWithLedger(exp: Expense) {
+    if (!activeOwnerId) throw new Error("No active owner session");
+    const accounts = await readArr<Account>(K_ACCOUNTS);
+    const accIdx = accounts.findIndex((a) => a.id === exp.accountId && a.ownerId === activeOwnerId && !a.deleted);
+    if (accIdx < 0) throw new Error("Selected account not found");
+
+    const acc = accounts[accIdx];
+    const nextBalance = Number((acc.currentBalance - exp.amount).toFixed(2));
+    accounts[accIdx] = {
+      ...acc,
+      currentBalance: nextBalance,
+      updatedAt: new Date().toISOString(),
+    };
+    await writeArr(K_ACCOUNTS, accounts);
+
+    const expenses = await readArr<Expense>(K_EXPENSES);
+    const record: Expense = { ...exp, ownerId: activeOwnerId };
+    expenses.unshift(record);
+    await writeArr(K_EXPENSES, expenses);
+
+    const txArr = await readArr<AccountTransaction>(K_ACCOUNT_TX);
+    txArr.unshift({
+      id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      ownerId: activeOwnerId,
+      accountId: exp.accountId,
+      direction: "outflow",
+      transactionMode: exp.transactionType,
+      amount: exp.amount,
+      balanceAfter: nextBalance,
+      referenceType: "expense",
+      referenceId: record.id,
+      description: `${exp.reason} (${exp.transactionType.toUpperCase()})`,
+      txDate: exp.expenseDate,
+      createdAt: new Date().toISOString(),
+    });
+    await writeArr(K_ACCOUNT_TX, txArr);
+  },
+  async saveExpenseOnly(exp: Expense) {
+    if (!activeOwnerId) throw new Error("No active owner session");
+    const arr = await readArr<Expense>(K_EXPENSES);
+    const idx = arr.findIndex((x) => x.id === exp.id);
+    const record: Expense = { ...exp, ownerId: activeOwnerId };
+    if (idx >= 0) arr[idx] = record;
+    else arr.unshift(record);
+    await writeArr(K_EXPENSES, arr);
+  },
+  async softDeleteExpense(id: string) {
+    if (!activeOwnerId) throw new Error("No active owner session");
+    const arr = await readArr<Expense>(K_EXPENSES);
+    const idx = arr.findIndex((x) => x.id === id);
+    if (idx >= 0) {
+      OwnerGuard.assertCanDelete(arr[idx].ownerId, activeOwnerId);
+      const exp = arr[idx];
+      arr[idx].deleted = true;
+      await writeArr(K_EXPENSES, arr);
+      // Refund account balance on delete
+      const accounts = await readArr<Account>(K_ACCOUNTS);
+      const accIdx = accounts.findIndex((a) => a.id === exp.accountId && a.ownerId === activeOwnerId && !a.deleted);
+      if (accIdx >= 0) {
+        accounts[accIdx].currentBalance = Number((accounts[accIdx].currentBalance + exp.amount).toFixed(2));
+        accounts[accIdx].updatedAt = new Date().toISOString();
+        await writeArr(K_ACCOUNTS, accounts);
+      }
+    }
+  },
+  async creditAccountInflow(params: {
+    accountId: string;
+    amount: number;
+    referenceType: AccountTransaction["referenceType"];
+    referenceId?: string;
+    description: string;
+  }) {
+    if (!activeOwnerId) throw new Error("No active owner session");
+    const accounts = await readArr<Account>(K_ACCOUNTS);
+    const accIdx = accounts.findIndex((a) => a.id === params.accountId && a.ownerId === activeOwnerId && !a.deleted);
+    if (accIdx < 0) return;
+    const acc = accounts[accIdx];
+    const nextBalance = Number((acc.currentBalance + params.amount).toFixed(2));
+    accounts[accIdx] = { ...acc, currentBalance: nextBalance, updatedAt: new Date().toISOString() };
+    await writeArr(K_ACCOUNTS, accounts);
+
+    const txArr = await readArr<AccountTransaction>(K_ACCOUNT_TX);
+    txArr.unshift({
+      id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      ownerId: activeOwnerId,
+      accountId: params.accountId,
+      direction: "inflow",
+      transactionMode: acc.accountType === "credit" ? "credit" : "debit",
+      amount: params.amount,
+      balanceAfter: nextBalance,
+      referenceType: params.referenceType,
+      referenceId: params.referenceId,
+      description: params.description,
+      txDate: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+    });
+    await writeArr(K_ACCOUNT_TX, txArr);
+  },
+
+  // --- INVESTMENT PLANS & VARIABLE SCHEDULES ---
+  async listInvestmentPlans(assetId?: string): Promise<InvestmentPlan[]> {
+    if (!activeOwnerId) return [];
+    const arr = await readArr<InvestmentPlan>(K_INV_PLANS);
+    return arr.filter((p) => p.ownerId === activeOwnerId && !p.deleted && (!assetId || p.assetId === assetId));
+  },
+  async listInvestmentSchedules(planId?: string): Promise<InvestmentScheduleItem[]> {
+    if (!activeOwnerId) return [];
+    const arr = await readArr<InvestmentScheduleItem>(K_INV_SCHEDULES);
+    return arr
+      .filter((s) => s.ownerId === activeOwnerId && (!planId || s.planId === planId))
+      .sort((a, b) => a.installmentNo - b.installmentNo);
+  },
+  async saveInvestmentPlanWithSchedule(plan: InvestmentPlan, items: InvestmentScheduleItem[]) {
+    if (!activeOwnerId) throw new Error("No active owner session");
+    const plans = await readArr<InvestmentPlan>(K_INV_PLANS);
+    const record: InvestmentPlan = { ...plan, ownerId: activeOwnerId };
+    plans.unshift(record);
+    await writeArr(K_INV_PLANS, plans);
+
+    const scheds = await readArr<InvestmentScheduleItem>(K_INV_SCHEDULES);
+    const tagged = items.map((item) => ({ ...item, ownerId: activeOwnerId }));
+    await writeArr(K_INV_SCHEDULES, [...tagged, ...scheds]);
+  },
+  async payInvestmentInstallment(itemId: string, accountId?: string) {
+    if (!activeOwnerId) throw new Error("No active owner session");
+    const scheds = await readArr<InvestmentScheduleItem>(K_INV_SCHEDULES);
+    const idx = scheds.findIndex((s) => s.id === itemId && s.ownerId === activeOwnerId);
+    if (idx < 0) return;
+    const item = scheds[idx];
+    if (item.status === "paid") return;
+
+    if (accountId) {
+      const accounts = await readArr<Account>(K_ACCOUNTS);
+      const accIdx = accounts.findIndex((a) => a.id === accountId && a.ownerId === activeOwnerId && !a.deleted);
+      if (accIdx >= 0) {
+        const nextBal = Number((accounts[accIdx].currentBalance - item.amount).toFixed(2));
+        accounts[accIdx] = { ...accounts[accIdx], currentBalance: nextBal, updatedAt: new Date().toISOString() };
+        await writeArr(K_ACCOUNTS, accounts);
+
+        const txArr = await readArr<AccountTransaction>(K_ACCOUNT_TX);
+        txArr.unshift({
+          id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          ownerId: activeOwnerId,
+          accountId,
+          direction: "outflow",
+          transactionMode: accounts[accIdx].accountType === "credit" ? "credit" : "debit",
+          amount: item.amount,
+          balanceAfter: nextBal,
+          referenceType: "investment",
+          referenceId: item.id,
+          description: `Investment Installment #${item.installmentNo}`,
+          txDate: new Date().toISOString(),
+          createdAt: new Date().toISOString(),
+        });
+        await writeArr(K_ACCOUNT_TX, txArr);
+      }
+    }
+
+    scheds[idx] = {
+      ...item,
+      status: "paid",
+      paidDate: new Date().toISOString(),
+      accountId,
+    };
+    await writeArr(K_INV_SCHEDULES, scheds);
   },
 
   // Backup

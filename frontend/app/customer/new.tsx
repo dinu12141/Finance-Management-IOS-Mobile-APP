@@ -24,29 +24,36 @@ export default function NewCustomer() {
   const existing = id ? customers.find((c) => c.id === id) : null;
 
   const [name, setName] = useState(existing?.name ?? "");
+  const [email, setEmail] = useState(existing?.email ?? "");
   const [phone, setPhone] = useState(existing?.phone ?? "");
+  const [whatsappNumber, setWhatsappNumber] = useState(existing?.whatsappNumber ?? existing?.phone ?? "");
   const [nic, setNic] = useState(existing?.nic ?? "");
   const [address, setAddress] = useState(existing?.address ?? "");
   const [emergency, setEmergency] = useState(existing?.emergencyContact ?? "");
   const [notes, setNotes] = useState(existing?.notes ?? "");
   const [status, setStatus] = useState<CustomerStatus>(existing?.status ?? "active");
   const [photo, setPhoto] = useState<string | undefined>(existing?.photo);
+  const [idFrontPhoto, setIdFrontPhoto] = useState<string | undefined>(existing?.idFrontPhoto);
+  const [idBackPhoto, setIdBackPhoto] = useState<string | undefined>(existing?.idBackPhoto);
 
-  async function pickPhoto() {
+  async function pickImage(setter: (uri: string) => void) {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert("Permission required", "We need access to your photos to set a profile picture.");
+    if (!perm.granted && Platform.OS !== "web") {
+      Alert.alert("Permission required", "We need access to your photos.");
       return;
     }
     const r = await ImagePicker.launchImageLibraryAsync({
       allowsEditing: true,
-      aspect: [1, 1],
       base64: true,
       quality: 0.5,
     });
-    if (!r.canceled && r.assets[0]?.base64) {
-      setPhoto(`data:image/jpeg;base64,${r.assets[0].base64}`);
+    if (!r.canceled && r.assets[0]) {
+      setter(r.assets[0].base64 ? `data:image/jpeg;base64,${r.assets[0].base64}` : r.assets[0].uri);
     }
+  }
+
+  async function pickPhoto() {
+    await pickImage(setPhoto);
   }
 
   async function save() {
@@ -54,13 +61,19 @@ export default function NewCustomer() {
       Alert.alert("Name required", "Please enter customer's name");
       return;
     }
+    const nextCode = existing?.customerCode ?? `CUS-${String(customers.length + 1).padStart(4, "0")}`;
     const obj: Customer = {
       id: existing?.id ?? `cust-${uid()}`,
+      customerCode: nextCode,
       name: name.trim(),
+      email: email.trim() || undefined,
       phone: phone.trim(),
+      whatsappNumber: whatsappNumber.trim() || phone.trim() || undefined,
       nic: nic.trim() || undefined,
       address: address.trim() || undefined,
       photo,
+      idFrontPhoto,
+      idBackPhoto,
       emergencyContact: emergency.trim() || undefined,
       notes: notes.trim() || undefined,
       status,
@@ -106,10 +119,61 @@ export default function NewCustomer() {
         </View>
 
         <FormField label="Full name *" value={name} onChangeText={setName} testID="cust-name" />
+        <FormField label="Email address" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" placeholder="customer@email.com" testID="cust-email" />
         <FormField label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" testID="cust-phone" />
+        <FormField label="WhatsApp number" value={whatsappNumber} onChangeText={setWhatsappNumber} keyboardType="phone-pad" placeholder="e.g. +94771234567" testID="cust-whatsapp" />
         <FormField label="NIC / ID number" value={nic} onChangeText={setNic} testID="cust-nic" />
         <FormField label="Address" value={address} onChangeText={setAddress} testID="cust-address" />
         <FormField label="Emergency contact" value={emergency} onChangeText={setEmergency} testID="cust-emergency" />
+
+        <Text style={[styles.label, { color: theme.colors.textSecondary, fontFamily: theme.fonts.medium }]}>
+          ID / NIC Photos (Optional)
+        </Text>
+        <View style={{ flexDirection: "row", gap: 10, marginBottom: 16 }}>
+          <Pressable
+            onPress={() => pickImage(setIdFrontPhoto)}
+            style={{
+              flex: 1,
+              height: 84,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderStyle: "dashed",
+              borderColor: theme.colors.border,
+              backgroundColor: theme.colors.surface,
+              alignItems: "center",
+              justifyContent: "center",
+              overflow: "hidden",
+            }}
+          >
+            {idFrontPhoto ? (
+              <Image source={{ uri: idFrontPhoto }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+            ) : (
+              <Text style={{ color: theme.colors.textMuted, fontSize: 12 }}>+ ID Front</Text>
+            )}
+          </Pressable>
+          <Pressable
+            onPress={() => pickImage(setIdBackPhoto)}
+            style={{
+              flex: 1,
+              height: 84,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderStyle: "dashed",
+              borderColor: theme.colors.border,
+              backgroundColor: theme.colors.surface,
+              alignItems: "center",
+              justifyContent: "center",
+              overflow: "hidden",
+            }}
+          >
+            {idBackPhoto ? (
+              <Image source={{ uri: idBackPhoto }} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+            ) : (
+              <Text style={{ color: theme.colors.textMuted, fontSize: 12 }}>+ ID Back</Text>
+            )}
+          </Pressable>
+        </View>
+
         <FormField label="Notes" value={notes} onChangeText={setNotes} multiline numberOfLines={3} testID="cust-notes" />
 
         <Text style={styles.label}>Status</Text>

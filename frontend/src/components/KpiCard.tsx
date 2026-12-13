@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, StyleSheet, ViewProps } from "react-native";
+import { View, Text, ViewProps } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/src/theme";
 import { Currency } from "./Currency";
 
@@ -10,10 +11,13 @@ interface Props extends ViewProps {
   accent?: string;
   size?: "md" | "lg";
   hint?: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+  isCount?: boolean;
 }
 
-export function KpiCard({ label, amount, symbol, accent, size = "md", hint, style, ...rest }: Props) {
+export function KpiCard({ label, amount, symbol, accent, size = "md", hint, icon, isCount, style, ...rest }: Props) {
   const theme = useTheme();
+  const iconColor = accent ?? theme.colors.primary;
   return (
     <View
       {...rest}
@@ -22,38 +26,61 @@ export function KpiCard({ label, amount, symbol, accent, size = "md", hint, styl
           backgroundColor: theme.colors.surface,
           borderColor: theme.colors.border,
           borderWidth: 1,
-          borderRadius: theme.radius.xl,
-          padding: theme.spacing.md,
+          borderRadius: 16,
+          padding: 14,
           flex: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
         },
         style,
       ]}
     >
-      <Text
-        style={{
-          color: theme.colors.textSecondary,
-          fontFamily: theme.fonts.medium,
-          fontSize: 11,
-          letterSpacing: 0.8,
-          textTransform: "uppercase",
-        }}
-      >
-        {label}
-      </Text>
-      <View style={{ height: 8 }} />
-      <Currency
-        amount={amount}
-        size={size === "lg" ? "xl" : "lg"}
-        color={accent ?? theme.colors.textPrimary}
-        symbol={symbol}
-      />
-      {hint ? (
-        <Text style={{ color: theme.colors.textMuted, fontSize: 11, marginTop: 4, fontFamily: theme.fonts.body }}>
-          {hint}
-        </Text>
+      {icon ? (
+        <View
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            backgroundColor: iconColor + "18",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Ionicons name={icon} size={18} color={iconColor} />
+        </View>
       ) : null}
+      <View style={{ flex: 1 }}>
+        <Text
+          style={{
+            color: theme.colors.textSecondary,
+            fontFamily: theme.fonts.medium,
+            fontSize: 11.5,
+          }}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+        <View style={{ marginTop: 3 }}>
+          {isCount ? (
+            <Text style={{ color: accent ?? theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 19 }}>
+              {Math.round(amount)}
+            </Text>
+          ) : (
+            <Currency
+              amount={amount}
+              size={size === "lg" ? "xl" : "lg"}
+              color={accent ?? theme.colors.textPrimary}
+              symbol={symbol}
+            />
+          )}
+        </View>
+        {hint ? (
+          <Text style={{ color: theme.colors.textMuted, fontSize: 10.5, marginTop: 2, fontFamily: theme.fonts.body }}>
+            {hint}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({});

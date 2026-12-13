@@ -32,6 +32,7 @@ export default function Reports() {
     familyMoney,
     familyPayments,
     lenders,
+    expenses,
     settings,
   } = useApp();
 
@@ -47,6 +48,22 @@ export default function Reports() {
   const profitData = useMemo(() => {
     return generateMonthlyProfitReport(loans, payments, borrowed, borrowedPayments, dateRange);
   }, [loans, payments, borrowed, borrowedPayments, dateRange]);
+
+  const expenseStats = useMemo(() => {
+    const inRange = expenses.filter((e) => {
+      const d = new Date(e.expenseDate);
+      return d >= dateRange.start && d <= dateRange.end;
+    });
+    const total = inRange.reduce((s, e) => s + e.amount, 0);
+    const debit = inRange.filter((e) => e.transactionType === "debit").reduce((s, e) => s + e.amount, 0);
+    const credit = inRange.filter((e) => e.transactionType === "credit").reduce((s, e) => s + e.amount, 0);
+    return {
+      total,
+      debit,
+      credit,
+      netAfterExpenses: profitData.netInterestProfit - total,
+    };
+  }, [expenses, dateRange, profitData.netInterestProfit]);
 
   const cashFlowData = useMemo(() => {
     return generateCashFlowReport(loans, payments, borrowed, borrowedPayments, familyMoney, familyPayments, dateRange);
@@ -250,7 +267,10 @@ export default function Reports() {
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: insets.top + 12, paddingBottom: 140 }}>
         {/* Header */}
-        <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 24, marginBottom: 12 }}>
+        <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
+          LendBook
+        </Text>
+        <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 28, marginBottom: 12, marginTop: 2 }}>
           Reports Center
         </Text>
 
@@ -324,16 +344,25 @@ export default function Reports() {
         {/* 1. PROFIT & LOSS */}
         {activeTab === "profit" && (
           <View style={{ gap: 12, marginTop: 12 }}>
-            <View style={[styles.netCard, { backgroundColor: profitData.netInterestProfit >= 0 ? "#10B98115" : "#EF444415", borderColor: profitData.netInterestProfit >= 0 ? "#10B981" : "#EF4444" }]}>
+            <View style={[styles.netCard, { backgroundColor: expenseStats.netAfterExpenses >= 0 ? "#10B98115" : "#EF444415", borderColor: expenseStats.netAfterExpenses >= 0 ? "#10B981" : "#EF4444" }]}>
               <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase" }}>
-                NET INTEREST PROFIT (REALIZED)
+                NET PROFIT / LOSS (AFTER EXPENSES)
               </Text>
               <Currency
-                amount={profitData.netInterestProfit}
+                amount={expenseStats.netAfterExpenses}
                 symbol={settings.currency}
-                color={profitData.netInterestProfit >= 0 ? "#10B981" : "#EF4444"}
+                color={expenseStats.netAfterExpenses >= 0 ? "#10B981" : "#EF4444"}
                 style={{ fontSize: 28, fontFamily: theme.fonts.heading, marginTop: 6 }}
               />
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Period Expenses" amount={expenseStats.total} accent={theme.colors.danger} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <KpiCard label="Debit / Credit Exp" amount={expenseStats.debit} accent="#F59E0B" />
+              </View>
             </View>
 
             <View style={{ flexDirection: "row", gap: 12 }}>

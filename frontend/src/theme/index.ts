@@ -27,25 +27,27 @@ const dark = {
 };
 
 const light = {
-  background: "#F8FAFC",
+  background: "#F4F7F6",
   surface: "#FFFFFF",
-  surfaceElevated: "#F1F5F9",
-  primary: "#059669",
-  primaryHover: "#047857",
+  surfaceElevated: "#EEF5F2",
+  primary: "#067A52",
+  primaryHover: "#056343",
+  mintSoft: "#E6F6EF",
+  navyHero: "#0B192C",
   accentGold: "#D97706",
   textPrimary: "#0F172A",
   textSecondary: "#475569",
-  textMuted: "#94A3B8",
+  textMuted: "#64748B",
   border: "#E2E8F0",
   borderStrong: "#CBD5E1",
-  danger: "#BE123C",
+  danger: "#DC2626",
   warning: "#D97706",
   status: {
-    active: "#059669",
+    active: "#067A52",
     due_today: "#D97706",
-    overdue: "#BE123C",
+    overdue: "#DC2626",
     partial: "#D97706",
-    settled: "#94A3B8",
+    settled: "#64748B",
     blacklisted: "#7F1D1D",
   },
 };
@@ -80,7 +82,7 @@ export const fonts = {
 
 export type Theme = {
   mode: ThemeMode;
-  colors: typeof dark;
+  colors: typeof light;
   spacing: typeof spacing;
   radius: typeof radius;
   fonts: typeof fonts;
@@ -88,10 +90,10 @@ export type Theme = {
 
 export function useTheme(): Theme {
   const scheme = useColorScheme();
-  const mode: ThemeMode = scheme === "light" ? "light" : "dark";
+  const mode: ThemeMode = scheme === "dark" ? "light" : "light";
   return {
     mode,
-    colors: mode === "dark" ? dark : light,
+    colors: light,
     spacing,
     radius,
     fonts,

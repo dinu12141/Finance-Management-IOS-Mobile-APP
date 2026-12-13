@@ -68,12 +68,12 @@ export default function Dashboard() {
   }
 
   const quickActions = [
-    { label: "Add Customer", icon: "person-add" as const, onPress: () => router.push("/customer/new"), color: theme.colors.primary },
-    { label: "Add Loan", icon: "arrow-up-circle" as const, onPress: () => router.push("/loan/new"), color: theme.colors.primary },
-    { label: "Collect Pay", icon: "wallet" as const, onPress: () => router.push("/payment/new"), color: theme.colors.accentGold },
-    { label: "Borrow Money", icon: "arrow-down-circle" as const, onPress: () => router.push("/borrowed/new"), color: theme.colors.danger },
-    { label: "Family Money", icon: "heart" as const, onPress: () => router.push("/(tabs)/family"), color: "#EC4899" },
-    { label: "Manage Assets", icon: "cube" as const, onPress: () => router.push("/(tabs)/assets"), color: "#3B82F6" },
+    { label: "Add Customer", icon: "person-add-outline" as const, onPress: () => router.push("/customer/new"), color: theme.colors.primary },
+    { label: "Add Loan", icon: "layers-outline" as const, onPress: () => router.push("/loan/new"), color: theme.colors.primary },
+    { label: "Collect Payment", icon: "wallet-outline" as const, onPress: () => router.push("/payment/new"), color: theme.colors.primary },
+    { label: "Borrow Money", icon: "cash-outline" as const, onPress: () => router.push("/borrowed/new"), color: theme.colors.primary },
+    { label: "Family Money", icon: "people-outline" as const, onPress: () => router.push("/(tabs)/family"), color: theme.colors.primary },
+    { label: "Manage Assets", icon: "home-outline" as const, onPress: () => router.push("/(tabs)/assets"), color: theme.colors.primary },
   ];
 
   return (
@@ -83,82 +83,61 @@ export default function Dashboard() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
       testID="dashboard-scroll"
     >
-      {/* Premium Header */}
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, marginBottom: 20 }}>
+      {/* Clean LendBook Overview Header */}
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, marginBottom: 16 }}>
         <View>
-          <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.body, fontSize: 12, textTransform: "uppercase", letterSpacing: 0.5 }}>
-            {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+          <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
+            LendBook
           </Text>
-          <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 26, letterSpacing: -0.5, marginTop: 2 }}>
-            {settings.lenderName || "Lender"}
+          <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 28, letterSpacing: -0.5 }}>
+            Overview
+          </Text>
+          <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.body, fontSize: 12, marginTop: 2 }}>
+            {new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}
           </Text>
         </View>
-        <Pressable 
+        <Pressable
           onPress={() => setProfileModalVisible(true)}
           style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }]}
           testID="profile-icon"
         >
-          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: theme.colors.primary + "15", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: theme.colors.primary + "30" }}>
-            <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 16 }}>
-              {(settings.lenderName || "L").charAt(0).toUpperCase()}
+          <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.colors.mintSoft, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 14 }}>
+              {(settings.lenderName || "FA").slice(0, 2).toUpperCase()}
             </Text>
           </View>
         </Pressable>
       </View>
 
-      {/* Net Worth Hero Card */}
+      {/* Net Worth Hero Card (Navy + Emerald Pill Button) */}
       <Pressable
         onPress={() => router.push("/(tabs)/assets")}
         style={({ pressed }) => [
           {
             marginHorizontal: 20,
-            marginBottom: 20,
-            borderRadius: 24,
+            marginBottom: 18,
+            borderRadius: 20,
             overflow: "hidden",
-            elevation: 4,
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.12,
-            shadowRadius: 8,
             opacity: pressed ? 0.95 : 1,
           }
         ]}
         testID="net-worth-banner"
       >
         <LinearGradient
-          colors={["#0F172A", "#1E293B"]}
+          colors={["#0B192C", "#132944"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={{ padding: 22 }}
+          style={{ padding: 20 }}
         >
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-            <View>
-              <Text style={{ color: "#94A3B8", fontFamily: theme.fonts.medium, fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase" }}>
-                ESTIMATED NET WORTH
-              </Text>
-              <Currency amount={netWorthVal} symbol={settings.currency} color="#FBBF24" style={{ fontSize: 28, fontFamily: theme.fonts.heading, marginTop: 4 }} />
-            </View>
-            <View style={{ backgroundColor: "#FBBF241A", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: "#FBBF2433" }}>
-              <Text style={{ color: "#FBBF24", fontFamily: theme.fonts.medium, fontSize: 11 }}>
-                Pillars of Asset
-              </Text>
-            </View>
-          </View>
-
-          <View style={{ height: 1, backgroundColor: "#334155", marginVertical: 16 }} />
-
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <View>
-              <Text style={{ color: "#64748B", fontFamily: theme.fonts.body, fontSize: 11 }}>
-                Aggregated active balance
-              </Text>
-            </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-              <Text style={{ color: "#FBBF24", fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
-                Manage Assets
-              </Text>
-              <Ionicons name="arrow-forward" size={14} color="#FBBF24" />
-            </View>
+          <Text style={{ color: "#CBD5E1", fontFamily: theme.fonts.medium, fontSize: 13 }}>
+            Estimated net worth
+          </Text>
+          <Currency amount={netWorthVal} symbol={settings.currency} color="#FFFFFF" style={{ fontSize: 30, fontFamily: theme.fonts.heading, marginTop: 4 }} />
+          <View style={{ alignSelf: "flex-start", marginTop: 14, backgroundColor: theme.colors.primary, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
+              Manage Assets
+            </Text>
+            <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
           </View>
         </LinearGradient>
       </Pressable>
@@ -238,10 +217,8 @@ export default function Dashboard() {
                   }
                 ]}
               >
-                <View style={{ backgroundColor: a.color + "12", width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" }}>
-                  <Ionicons name={a.icon} size={18} color={a.color} />
-                </View>
-                <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 11, marginTop: 6, textAlign: "center" }}>
+                <Ionicons name={a.icon} size={22} color={theme.colors.primary} />
+                <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi, fontSize: 11.5, marginTop: 8, textAlign: "center" }}>
                   {a.label}
                 </Text>
               </Pressable>
@@ -262,10 +239,8 @@ export default function Dashboard() {
                   }
                 ]}
               >
-                <View style={{ backgroundColor: a.color + "12", width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" }}>
-                  <Ionicons name={a.icon} size={18} color={a.color} />
-                </View>
-                <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 11, marginTop: 6, textAlign: "center" }}>
+                <Ionicons name={a.icon} size={22} color={theme.colors.primary} />
+                <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi, fontSize: 11.5, marginTop: 8, textAlign: "center" }}>
                   {a.label}
                 </Text>
               </Pressable>
@@ -285,12 +260,12 @@ export default function Dashboard() {
       </View>
       <View style={{ paddingHorizontal: 20, gap: 12 }}>
         <View style={{ flexDirection: "row", gap: 12 }}>
-          <KpiCard label="Active Loans" amount={metrics.activeLoansCount} hint="Outstanding" symbol="" testID="kpi-active" />
-          <KpiCard label="Today's Collection" amount={metrics.todaysCollection} symbol={settings.currency} accent={theme.colors.primary} testID="kpi-today" />
+          <KpiCard label="Active Loans" amount={metrics.activeLoansCount} isCount icon="calendar-outline" accent={theme.colors.primary} testID="kpi-active" />
+          <KpiCard label="Today's Collection" amount={metrics.todaysCollection} icon="cash-outline" symbol={settings.currency} accent={theme.colors.primary} testID="kpi-today" />
         </View>
         <View style={{ flexDirection: "row", gap: 12 }}>
-          <KpiCard label="Pending Interest" amount={metrics.pendingInterest} symbol={settings.currency} accent={theme.colors.warning} testID="kpi-pending-interest" />
-          <KpiCard label="Interest Earned" amount={metrics.totalCollectedInterest} symbol={settings.currency} accent={theme.colors.accentGold} testID="kpi-earned" />
+          <KpiCard label="Pending Interest" amount={metrics.pendingInterest} icon="pie-chart-outline" symbol={settings.currency} accent={theme.colors.primary} testID="kpi-pending-interest" />
+          <KpiCard label="Interest Earned" amount={metrics.totalCollectedInterest} icon="bar-chart-outline" symbol={settings.currency} accent={theme.colors.primary} testID="kpi-earned" />
         </View>
       </View>
 
@@ -305,12 +280,12 @@ export default function Dashboard() {
       </View>
       <View style={{ paddingHorizontal: 20, gap: 12 }}>
         <View style={{ flexDirection: "row", gap: 12 }}>
-          <KpiCard label="Active Borrowed" amount={bMetrics.activeBorrowedCount} hint="Outstanding" symbol="" accent={theme.colors.danger} testID="kpi-b-active" />
-          <KpiCard label="Today's Repayment" amount={bMetrics.todaysRepayment} symbol={settings.currency} accent={theme.colors.danger} testID="kpi-b-today" />
+          <KpiCard label="Active Borrowed" amount={bMetrics.activeBorrowedCount} isCount icon="calendar-outline" accent={theme.colors.primary} testID="kpi-b-active" />
+          <KpiCard label="Today's Repayment" amount={bMetrics.todaysRepayment} icon="cash-outline" symbol={settings.currency} accent={theme.colors.primary} testID="kpi-b-today" />
         </View>
         <View style={{ flexDirection: "row", gap: 12 }}>
-          <KpiCard label="Interest Expense" amount={bMetrics.totalInterestExpense} symbol={settings.currency} accent={theme.colors.warning} testID="kpi-b-expense" />
-          <KpiCard label="Overdue Payments" amount={bMetrics.overdueCount} hint="Past due" symbol="" accent={theme.colors.danger} testID="kpi-b-overdue" />
+          <KpiCard label="Interest Expense" amount={bMetrics.totalInterestExpense} icon="pie-chart-outline" symbol={settings.currency} accent={theme.colors.primary} testID="kpi-b-expense" />
+          <KpiCard label="Overdue Payments" amount={bMetrics.overdueCount} isCount icon="warning-outline" accent={theme.colors.danger} testID="kpi-b-overdue" />
         </View>
       </View>
 

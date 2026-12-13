@@ -13,6 +13,7 @@ import { FormField } from "@/src/components/FormField";
 import { PrimaryButton } from "@/src/components/PrimaryButton";
 import { SegmentedControl } from "@/src/components/SegmentedControl";
 import { CustomerSelector } from "@/src/components/CustomerSelector";
+import { buildLoanNumbers } from "@/src/services/agreementDispatch";
 
 function uid() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -21,11 +22,12 @@ function uid() {
 export default function NewLoan() {
   const theme = useTheme();
   const params = useLocalSearchParams<{ customerId?: string; loanId?: string }>();
-  const { loans, customers, refresh, settings } = useApp();
+  const { loans, customers, accounts, refresh, settings } = useApp();
 
   const existingLoan = params.loanId ? loans.find((l) => l.id === params.loanId) : undefined;
 
   const [customerId, setCustomerId] = useState<string | undefined>(existingLoan ? existingLoan.customerId : params.customerId);
+  const [disbursementAccountId, setDisbursementAccountId] = useState<string>(existingLoan?.disbursementAccountId ?? (accounts[0]?.id ?? ""));
   const [principal, setPrincipal] = useState(existingLoan ? String(existingLoan.principal) : "");
   const [rate, setRate] = useState(existingLoan ? String(existingLoan.interestRate) : String(settings.defaultInterestRate ?? 10));
   const [interestType, setInterestType] = useState<InterestType>(existingLoan ? existingLoan.interestType : (settings.defaultInterestType ?? "monthly"));
@@ -77,9 +79,15 @@ export default function NewLoan() {
     const dur = parseInt(duration, 10) || 90;
     const due = new Date(start);
     due.setDate(due.getDate() + dur);
+    const refs = buildLoanNumbers(loans.length);
     const loan: Loan = {
       id: existingLoan ? existingLoan.id : `loan-${uid()}`,
       customerId,
+      disbursementAccountId: disbursementAccountId || undefined,
+      loanNo: existingLoan?.loanNo ?? refs.loanNo,
+      agreementNo: existingLoan?.agreementNo ?? refs.agreementNo,
+      invoiceNo: existingLoan?.invoiceNo ?? refs.invoiceNo,
+      agreementStatus: existingLoan?.agreementStatus ?? "draft",
       principal: p,
       startDate: start.toISOString(),
       interestRate: parseFloat(rate) || 0,
@@ -96,6 +104,15 @@ export default function NewLoan() {
       createdAt: existingLoan ? existingLoan.createdAt : new Date().toISOString(),
     };
     await db.saveLoan(loan);
+    if (!existingLoan && disbursementAccountId) {
+      await db.creditAccountInflow({
+        accountId: disbursementAccountId,
+        amount: -p,
+        referenceType: "loan_disbursement",
+        referenceId: loan.id,
+        description: `Loan disbursed: ${loan.loanNo}`,
+      });
+    }
     await refresh();
     router.replace(`/loan/${loan.id}`);
   }
@@ -109,6 +126,35 @@ export default function NewLoan() {
           selectedId={customerId}
           onSelect={setCustomerId}
         />
+
+        {!existingLoan && accounts.length > 0 && (
+          <View style={{ marginBottom: 14 }}>
+            <Text style={styles.label}>Disbursement Account (Deducts Principal)</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {accounts.map((acc) => {
+                const sel = disbursementAccountId === acc.id;
+                return (
+                  <Pressable
+                    key={acc.id}
+                    onPress={() => setDisbursementAccountId(sel ? "" : acc.id)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      backgroundColor: sel ? theme.colors.primary : theme.colors.surface,
+                      borderColor: sel ? theme.colors.primary : theme.colors.border,
+                    }}
+                  >
+                    <Text style={{ color: sel ? "#fff" : theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 12 }}>
+                      {acc.name} ({settings.currency} {acc.currentBalance.toLocaleString()})
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
 
         <FormField label="Loan amount" value={principal} onChangeText={setPrincipal} keyboardType="decimal-pad" placeholder="0.00" testID="loan-principal" />
         <FormField label="Start date (YYYY-MM-DD)" value={startDate} onChangeText={setStartDate} testID="loan-start" />

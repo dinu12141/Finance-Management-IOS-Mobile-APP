@@ -26,13 +26,12 @@ export default function RootLayout() {
     JetBrainsMono_400Regular,
     JetBrainsMono_700Bold,
   });
-  const scheme = useColorScheme();
-  const bg = scheme === "light" ? "#F8FAFC" : "#0B1120";
+  const bg = "#F4F7F6";
 
   if (!loaded) {
     return (
       <View style={{ flex: 1, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator color="#10B981" />
+        <ActivityIndicator color="#067A52" />
       </View>
     );
   }
@@ -40,7 +39,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppStateProvider>
-        <StatusBar style={scheme === "light" ? "dark" : "light"} />
+        <StatusBar style="dark" />
         <Stack
           screenOptions={{
             headerShown: false,

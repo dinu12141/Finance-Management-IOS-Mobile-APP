@@ -11,20 +11,30 @@ export default function MoreScreen() {
 
   const menuGroups = [
     {
-      title: "Advanced Financial Modules",
+      title: "Financial Modules",
       items: [
         {
+          label: "Accounts & Ledger",
+          sublabel: "Bank, card and cash accounts",
+          icon: "layers-outline" as const,
+          route: "/accounts" as const,
+        },
+        {
+          label: "Expenses",
+          sublabel: "Track daily and monthly spending",
+          icon: "receipt-outline" as const,
+          route: "/expenses" as const,
+        },
+        {
           label: "Family Money",
-          sublabel: "Non-interest loans and family support",
-          icon: "heart-outline" as const,
-          color: "#EC4899", // Pink
+          sublabel: "Interest-free loans and support",
+          icon: "people-outline" as const,
           route: "/(tabs)/family" as const,
         },
         {
           label: "Assets & Net Worth",
-          sublabel: "Real estate, bank, cash, and global worth",
-          icon: "wallet-outline" as const,
-          color: "#3B82F6", // Blue
+          sublabel: "Property, cash and asset values",
+          icon: "home-outline" as const,
           route: "/(tabs)/assets" as const,
         },
       ],
@@ -34,16 +44,14 @@ export default function MoreScreen() {
       items: [
         {
           label: "Due Reminders",
-          sublabel: "Loans past their scheduled due date",
-          icon: "time-outline" as const,
-          color: theme.colors.warning,
+          sublabel: "Review loans past their due date",
+          icon: "calendar-outline" as const,
           route: "/(tabs)/due" as const,
         },
         {
           label: "Settings & Security",
-          sublabel: "PIN, notifications, currency, and backups",
-          icon: "settings-outline" as const,
-          color: "#6B7280", // Gray
+          sublabel: "PIN, notifications, currency and backups",
+          icon: "shield-checkmark-outline" as const,
           route: "/(tabs)/settings" as const,
         },
       ],
@@ -53,50 +61,46 @@ export default function MoreScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: 100 }}
+      contentContainerStyle={{ paddingTop: insets.top + 14, paddingHorizontal: 18, paddingBottom: 110 }}
     >
-      {/* Premium Page Header */}
-      <View style={{ marginBottom: 24 }}>
-        <Text style={[styles.headerTitle, { color: theme.colors.textPrimary, fontFamily: theme.fonts.heading }]}>
-          More Options
+      <View style={{ marginBottom: 18 }}>
+        <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
+          LendBook
         </Text>
-        <Text style={[styles.headerSubtitle, { color: theme.colors.textSecondary, fontFamily: theme.fonts.body }]}>
-          Manage advanced modules and settings
+        <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 30, marginTop: 2 }}>
+          More
         </Text>
       </View>
 
-      {/* Menu Groups */}
       {menuGroups.map((group, gi) => (
-        <View key={gi} style={styles.groupContainer}>
-          <Text style={[styles.groupTitle, { color: theme.colors.textMuted, fontFamily: theme.fonts.medium }]}>
+        <View key={gi} style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+          <Text style={[styles.groupTitle, { color: theme.colors.textPrimary, fontFamily: theme.fonts.heading }]}>
             {group.title}
           </Text>
-          <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-            {group.items.map((item, ii) => (
-              <Pressable
-                key={ii}
-                onPress={() => router.push(item.route)}
-                style={({ pressed }) => [
-                  styles.itemRow,
-                  ii < group.items.length - 1 && { borderBottomColor: theme.colors.border, borderBottomWidth: 1 },
-                  { opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <View style={[styles.iconContainer, { backgroundColor: item.color + "1A" }]}>
-                  <Ionicons name={item.icon} size={22} color={item.color} />
-                </View>
-                <View style={styles.textContainer}>
-                  <Text style={[styles.label, { color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi }]}>
-                    {item.label}
-                  </Text>
-                  <Text style={[styles.sublabel, { color: theme.colors.textSecondary, fontFamily: theme.fonts.body }]}>
-                    {item.sublabel}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-              </Pressable>
-            ))}
-          </View>
+          {group.items.map((item, ii) => (
+            <Pressable
+              key={ii}
+              onPress={() => router.push(item.route as any)}
+              style={({ pressed }) => [
+                styles.itemRow,
+                ii < group.items.length - 1 && { borderBottomColor: theme.colors.border, borderBottomWidth: 1 },
+                { opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <View style={[styles.iconContainer, { backgroundColor: theme.colors.mintSoft }]}>
+                <Ionicons name={item.icon} size={21} color={theme.colors.primary} />
+              </View>
+              <View style={styles.textContainer}>
+                <Text style={[styles.label, { color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi }]}>
+                  {item.label}
+                </Text>
+                <Text style={[styles.sublabel, { color: theme.colors.textSecondary, fontFamily: theme.fonts.body }]}>
+                  {item.sublabel}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+          ))}
         </View>
       ))}
     </ScrollView>
@@ -104,36 +108,27 @@ export default function MoreScreen() {
 }
 
 const styles = StyleSheet.create({
-  headerTitle: {
-    fontSize: 28,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    marginTop: 4,
-  },
-  groupContainer: {
-    marginBottom: 24,
-  },
   groupTitle: {
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: 8,
-    paddingLeft: 4,
+    fontSize: 17,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 6,
   },
   card: {
     borderRadius: 20,
     borderWidth: 1,
     overflow: "hidden",
+    marginBottom: 18,
   },
   itemRow: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
   iconContainer: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
@@ -143,10 +138,10 @@ const styles = StyleSheet.create({
     marginLeft: 14,
   },
   label: {
-    fontSize: 15,
+    fontSize: 15.5,
   },
   sublabel: {
-    fontSize: 12,
+    fontSize: 12.5,
     marginTop: 2,
   },
 });

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, ScrollView, Alert, KeyboardAvoidingView, Platform, Switch } from "react-native";
+import { View, Text, ScrollView, Alert, KeyboardAvoidingView, Platform, Switch, Pressable } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
@@ -16,11 +16,12 @@ export default function AddBorrowed() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ borrowedId?: string }>();
-  const { lenders, borrowed, refresh, settings } = useApp();
+  const { lenders, borrowed, accounts, refresh, settings } = useApp();
 
   const existingRecord = params.borrowedId ? borrowed.find((b) => b.id === params.borrowedId) : undefined;
 
   const [lenderId, setLenderId] = useState(existingRecord ? existingRecord.lenderId : (lenders[0]?.id ?? ""));
+  const [receivingAccountId, setReceivingAccountId] = useState<string>(accounts[0]?.id ?? "");
   const [amount, setAmount] = useState(existingRecord ? String(existingRecord.amount) : "");
   const [interestEnabled, setInterestEnabled] = useState(existingRecord ? existingRecord.interestEnabled : true);
   const [interestRate, setInterestRate] = useState(existingRecord ? String(existingRecord.interestRate) : "5");
@@ -59,6 +60,15 @@ export default function AddBorrowed() {
       createdAt: existingRecord ? existingRecord.createdAt : new Date().toISOString(),
     };
     await db.saveBorrowed(record);
+    if (!existingRecord && receivingAccountId) {
+      await db.creditAccountInflow({
+        accountId: receivingAccountId,
+        amount: amt,
+        referenceType: "borrowed_inflow",
+        referenceId: record.id,
+        description: `Borrowed capital from lender`,
+      });
+    }
     await refresh();
     setSaving(false);
     router.back();
@@ -90,6 +100,37 @@ export default function AddBorrowed() {
         />
 
         <FormField label={`Borrowed Amount (${settings.currency}) *`} value={amount} onChangeText={setAmount} placeholder="e.g. 100000" keyboardType="numeric" testID="borrowed-amount" />
+
+        {!existingRecord && accounts.length > 0 && (
+          <View style={{ marginBottom: 16 }}>
+            <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 13, marginBottom: 8 }}>
+              Deposit Into Account (Optional)
+            </Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {accounts.map((acc) => {
+                const sel = receivingAccountId === acc.id;
+                return (
+                  <Pressable
+                    key={acc.id}
+                    onPress={() => setReceivingAccountId(sel ? "" : acc.id)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      backgroundColor: sel ? theme.colors.primary : theme.colors.surface,
+                      borderColor: sel ? theme.colors.primary : theme.colors.border,
+                    }}
+                  >
+                    <Text style={{ color: sel ? "#fff" : theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 12 }}>
+                      {acc.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
 
         {/* Interest Toggle */}
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16, backgroundColor: theme.colors.surface, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border }}>

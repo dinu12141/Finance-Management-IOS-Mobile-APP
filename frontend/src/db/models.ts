@@ -3,11 +3,16 @@ export type CustomerStatus = "active" | "completed" | "blacklisted";
 export interface Customer {
   id: string;
   ownerId?: string;
+  customerCode?: string; // CUS-0001
   name: string;
+  email?: string;
   phone: string;
+  whatsappNumber?: string;
   nic?: string;
   address?: string;
-  photo?: string; // base64
+  photo?: string; // base64 or cloud URL
+  idFrontPhoto?: string;
+  idBackPhoto?: string;
   emergencyContact?: string;
   notes?: string;
   status: CustomerStatus;
@@ -20,10 +25,16 @@ export type InterestType = "daily" | "weekly" | "monthly" | "custom";
 export type RepaymentMethod = "interest_only" | "interest_plus_capital" | "full_settlement";
 export type LoanStatus = "active" | "settled" | "written_off";
 
+export type AgreementStatus = "draft" | "sent_whatsapp" | "sent_email" | "sent_both" | "signed";
+
 export interface Loan {
   id: string;
   ownerId?: string;
   customerId: string;
+  disbursementAccountId?: string;
+  loanNo?: string;       // LN-2026-0001
+  agreementNo?: string;  // AGR-2026-0001
+  invoiceNo?: string;    // INV-2026-0001
   principal: number;
   startDate: string; // ISO
   interestRate: number; // percent per cycle
@@ -36,7 +47,10 @@ export interface Loan {
   penaltyRate?: number; // percent extra per overdue cycle
   agreementNote?: string;
   agreementPhoto?: string;
+  agreementStatus?: AgreementStatus;
+  agreementSentAt?: string;
   status: LoanStatus;
+  settledAt?: string;
   createdAt: string;
   deleted?: boolean;
 }
@@ -240,8 +254,97 @@ export interface Asset {
   valueUpdatedDate: string; // ISO
   appreciationDepreciationNote?: string;
   valueHistory: AssetValueHistory[];
+  customFields?: Record<string, string>;
   createdAt: string;
   deleted?: boolean;
+}
+
+// --- ACCOUNTS & LEDGER MODELS ---
+export type AccountType = "bank" | "credit" | "debit" | "cash";
+
+export interface Account {
+  id: string;
+  ownerId?: string;
+  name: string;
+  accountType: AccountType;
+  bankName?: string;
+  accountNumberLast4?: string;
+  openingBalance: number;
+  currentBalance: number;
+  creditLimit?: number;
+  currencyCode: string;
+  isActive: boolean;
+  notes?: string;
+  createdAt: string;
+  updatedAt?: string;
+  deleted?: boolean;
+}
+
+export interface AccountTransaction {
+  id: string;
+  ownerId?: string;
+  accountId: string;
+  direction: "inflow" | "outflow";
+  transactionMode: "credit" | "debit";
+  amount: number;
+  balanceAfter: number;
+  referenceType: "opening" | "expense" | "loan_disbursement" | "loan_payment" | "borrowed_inflow" | "borrowed_payment" | "investment" | "adjustment";
+  referenceId?: string;
+  description?: string;
+  txDate: string;
+  createdAt: string;
+}
+
+// --- EXPENSES MODULE ---
+export type ExpensePaymentMethod = "bank_transfer" | "card" | "cash";
+export type TransactionType = "credit" | "debit";
+
+export interface Expense {
+  id: string;
+  ownerId?: string;
+  accountId: string;
+  amount: number;
+  reason: string;
+  category: string;
+  paymentMethod: ExpensePaymentMethod;
+  transactionType: TransactionType;
+  bankSlipPhoto?: string; // base64 or cloud URL
+  expenseDate: string; // ISO
+  notes?: string;
+  createdAt: string;
+  deleted?: boolean;
+}
+
+// --- INVESTMENT PLANS & VARIABLE SCHEDULES ---
+export type InvestmentFrequency = "daily" | "weekly" | "monthly" | "quarterly" | "yearly" | "custom";
+
+export interface InvestmentPlan {
+  id: string;
+  ownerId?: string;
+  assetId: string;
+  planName: string;
+  frequency: InvestmentFrequency;
+  customIntervalDays?: number;
+  totalTargetAmount?: number;
+  startDate: string;
+  notes?: string;
+  createdAt: string;
+  deleted?: boolean;
+}
+
+export interface InvestmentScheduleItem {
+  id: string;
+  ownerId?: string;
+  planId: string;
+  installmentNo: number;
+  dueDate: string;
+  amount: number;
+  status: "pending" | "paid" | "overdue";
+  paidDate?: string;
+  accountId?: string;
+  receiptPhoto?: string;
+  note?: string;
+  createdAt: string;
 }
 
 

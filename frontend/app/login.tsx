@@ -23,6 +23,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [canSignUp, setCanSignUp] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [pin, setPin] = useState("");
@@ -42,6 +43,12 @@ export default function Login() {
       if (list.length > 0) {
         const target = list.find((u) => u.id === selectUserId) || list[0];
         setSelectedUser(target);
+      }
+      const supa = getSupabaseClient();
+      if (supa) {
+        const { data: allowed } = await supa.rpc("can_create_cloud_account");
+        setCanSignUp(allowed === true);
+        if (allowed !== true) setAuthMode("signin");
       }
     })();
   }, [selectUserId]);
@@ -88,12 +95,19 @@ export default function Login() {
         if (supa) {
           let supaUser: any = null;
           if (authMode === "signup") {
+            const { data: allowed } = await supa.rpc("can_create_cloud_account");
+            if (allowed !== true) {
+              setCanSignUp(false);
+              setAuthMode("signin");
+              throw new Error("An account already exists. Delete it from the database to create a new one.");
+            }
             const { data: signUpData, error: signUpErr } = await supa.auth.signUp({
               email: targetEmail,
               password,
               options: { data: { full_name: fullName.trim() || "LendBook User" } },
             });
             if (signUpErr) throw new Error(signUpErr.message);
+            setCanSignUp(false);
             if (!signUpData.session) {
               Alert.alert("Account Created", "Please verify your email, then sign in with your password.");
               setAuthMode("signin");
@@ -271,15 +285,17 @@ export default function Login() {
                 testID="login-submit"
               />
 
-              <Pressable
-                onPress={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}
-                style={{ marginTop: 4, alignItems: "center" }}
-                testID="toggle-auth-mode"
-              >
-                <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13.5 }}>
-                  {authMode === "signin" ? "New user? Create Cloud Account" : "Already have an account? Sign In"}
-                </Text>
-              </Pressable>
+              {canSignUp && (
+                <Pressable
+                  onPress={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}
+                  style={{ marginTop: 4, alignItems: "center" }}
+                  testID="toggle-auth-mode"
+                >
+                  <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13.5 }}>
+                    {authMode === "signin" ? "New user? Create Cloud Account" : "Already have an account? Sign In"}
+                  </Text>
+                </Pressable>
+              )}
 
               {selectedUser && (
                 <Pressable onPress={() => setUsePassword(false)} style={{ marginTop: 8, alignItems: "center" }}>

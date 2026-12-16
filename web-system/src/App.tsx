@@ -2510,7 +2510,49 @@ export default function App() {
                 </div>
 
                 <div className="card">
-                  <h3 style={{ marginTop: 0 }}>Test Direct PDF + Message Send</h3>
+                  <h3 style={{ marginTop: 0 }}>WhatsApp API Server Settings</h3>
+                  <div className="form-stack" style={{ marginBottom: 18 }}>
+                    <div>
+                      <label>WhatsApp API URL (HTTPS for Live Site)</label>
+                      <input
+                        placeholder="https://your-whatsapp-api-url"
+                        value={waCfg.apiUrl}
+                        onChange={(e) => setWaCfg({ ...waCfg, apiUrl: e.target.value })}
+                      />
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                      <div>
+                        <label>API Key</label>
+                        <input
+                          placeholder="API Key"
+                          value={waCfg.apiKey}
+                          onChange={(e) => setWaCfg({ ...waCfg, apiKey: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <label>Instance Name</label>
+                        <input
+                          placeholder="lendbook"
+                          value={waCfg.instanceName}
+                          onChange={(e) => setWaCfg({ ...waCfg, instanceName: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={async () => {
+                        saveWhatsAppConfig(waCfg);
+                        notify("WhatsApp API URL saved! Refreshing QR...");
+                        const st = await getWhatsAppInstanceStatus();
+                        setWaStatus(st);
+                      }}
+                    >
+                      Save & Connect
+                    </button>
+                  </div>
+
+                  <h3 style={{ marginTop: 0, borderTop: "1px solid #1E293B", paddingTop: 14 }}>Test Direct PDF + Message Send</h3>
                   <div className="form-stack">
                     <div>
                       <label>Test WhatsApp Number (e.g. 0771234567)</label>

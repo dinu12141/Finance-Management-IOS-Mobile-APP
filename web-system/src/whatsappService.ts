@@ -9,7 +9,7 @@ export interface WhatsAppApiConfig {
 const STORAGE_KEY = "lendbook.whatsapp.config.v1";
 
 export function getWhatsAppConfig(): WhatsAppApiConfig {
-  const envUrl = (import.meta as any).env?.VITE_WHATSAPP_API_URL || "http://localhost:8080";
+  const envUrl = (import.meta as any).env?.VITE_WHATSAPP_API_URL || "https://glasgow-huntington-kyle-thesaurus.trycloudflare.com";
   const envKey = (import.meta as any).env?.VITE_WHATSAPP_API_KEY || "lendbook-wa-key-2026";
   const envInst = (import.meta as any).env?.VITE_WHATSAPP_INSTANCE || "lendbook";
 

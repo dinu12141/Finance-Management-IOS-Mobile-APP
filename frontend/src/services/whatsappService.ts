@@ -11,7 +11,7 @@ export interface WhatsAppApiConfig {
 const STORAGE_KEY = "lendbook.whatsapp.config.v1";
 
 export async function getWhatsAppConfig(): Promise<WhatsAppApiConfig> {
-  const envUrl = process.env.EXPO_PUBLIC_WHATSAPP_API_URL || "http://localhost:8080";
+  const envUrl = process.env.EXPO_PUBLIC_WHATSAPP_API_URL || "https://glasgow-huntington-kyle-thesaurus.trycloudflare.com";
   const envKey = process.env.EXPO_PUBLIC_WHATSAPP_API_KEY || "lendbook-wa-key-2026";
   const envInst = process.env.EXPO_PUBLIC_WHATSAPP_INSTANCE || "lendbook";
 

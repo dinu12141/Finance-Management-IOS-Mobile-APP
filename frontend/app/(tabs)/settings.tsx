@@ -17,6 +17,7 @@ import { generateSalt, hashPin, verifyPin } from "@/src/services/pin";
 import { rescheduleAll, ensurePermission, cancelAll } from "@/src/services/notifications";
 import { authService, UserProfile } from "@/src/services/auth";
 import { pullFromSupabase, syncLocalToSupabase } from "@/src/services/cloudSync";
+import { BrandTopBar, GradientBanner, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 
 export default function Settings() {
   const theme = useTheme();
@@ -315,7 +316,12 @@ export default function Settings() {
     );
   }
 
-  function handleLogout() {
+  async function handleLogout() {
+    if (Platform.OS === "web") {
+      await logout();
+      router.replace("/login");
+      return;
+    }
     Alert.alert(
       "Confirm Sign Out",
       "Are you sure you want to sign out? Your session will be cleared, but your financial data will be kept safely on this device.",
@@ -358,9 +364,13 @@ export default function Settings() {
       style={{ flex: 1, backgroundColor: theme.colors.background }}
       contentContainerStyle={{ paddingTop: insets.top + 12, padding: 20, paddingBottom: 120 }}
     >
-      <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 24, marginBottom: 16 }}>
-        Settings
-      </Text>
+      <BrandTopBar accentColor="#7C3AED" />
+      <GradientBanner
+        colors={SCREEN_GRADIENTS.settings}
+        icon="settings-outline"
+        title="Settings"
+        subtitle="Manage your profile, currency, and security"
+      />
 
       <Section title="Account & Profiles" theme={theme}>
         <View style={{ marginBottom: 12 }}>
@@ -372,50 +382,6 @@ export default function Settings() {
           </Text>
         </View>
 
-        {otherUsers.length > 0 && (
-          <View style={{ marginBottom: 12, marginTop: 8 }}>
-            <Text style={{ color: theme.colors.textSecondary, fontSize: 12, fontFamily: theme.fonts.medium, marginBottom: 8 }}>
-              Switch Account:
-            </Text>
-            {otherUsers.map((u) => (
-              <Pressable
-                key={u.id}
-                onPress={async () => {
-                  await switchAccount();
-                  router.replace({ pathname: "/login", params: { selectUserId: u.id } });
-                }}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  padding: 10,
-                  backgroundColor: theme.colors.surfaceElevated,
-                  borderRadius: 12,
-                  borderColor: theme.colors.border,
-                  borderWidth: 1,
-                  marginBottom: 8,
-                }}
-              >
-                <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.colors.primary + "22", alignItems: "center", justifyContent: "center", marginRight: 10 }}>
-                  <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
-                    {u.name.slice(0, 2).toUpperCase()}
-                  </Text>
-                </View>
-                <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 14 }}>
-                  {u.name}
-                </Text>
-                <Ionicons name="swap-horizontal" size={16} color={theme.colors.primary} style={{ marginLeft: "auto" }} />
-              </Pressable>
-            ))}
-          </View>
-        )}
-
-        <PrimaryButton
-          title="Register New Account"
-          icon="person-add-outline"
-          onPress={() => router.push("/onboarding")}
-          variant="secondary"
-        />
-        <View style={{ height: 10 }} />
         <PrimaryButton
           title="Sign Out"
           icon="log-out-outline"

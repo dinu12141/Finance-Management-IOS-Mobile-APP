@@ -12,6 +12,14 @@ import {
   getCalculationSheetHtml,
 } from "./documentTemplates";
 import {
+  buildDocumentPdfBase64,
+  sendWhatsAppPdfDirect,
+  getWhatsAppConfig,
+  saveWhatsAppConfig,
+  getWhatsAppInstanceStatus,
+  resetWhatsAppInstance,
+} from "./whatsappService";
+import {
   LayoutDashboard,
   Users,
   FileText,
@@ -120,7 +128,7 @@ function KpiStrip({
   );
 }
 
-type Page = "dashboard" | "customers" | "loans" | "lenders" | "accounts" | "expenses" | "assets";
+type Page = "dashboard" | "customers" | "loans" | "lenders" | "accounts" | "expenses" | "assets" | "whatsapp";
 
 const PAGE_LABELS: Record<Page, string> = {
   dashboard: "Dashboard & P&L",
@@ -130,6 +138,7 @@ const PAGE_LABELS: Record<Page, string> = {
   accounts: "Accounts & Ledger",
   expenses: "Expenses",
   assets: "Assets & Plans",
+  whatsapp: "WhatsApp Connect",
 };
 
 export default function App() {
@@ -139,6 +148,8 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [authMsg, setAuthMsg] = useState("");
+  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [newAccountPassword, setNewAccountPassword] = useState("");
 
   const [page, setPage] = useState<Page>("dashboard");
   const [accounts, setAccounts] = useState<any[]>([]);
@@ -167,6 +178,26 @@ export default function App() {
   const [showAddCycle, setShowAddCycle] = useState(false);
   const [newCycleName, setNewCycleName] = useState("");
   const [newCycleDays, setNewCycleDays] = useState("15");
+  const [waSending, setWaSending] = useState<string | null>(null);
+  const [waCfg, setWaCfg] = useState(() => getWhatsAppConfig());
+  const [waStatus, setWaStatus] = useState<{ connected: boolean; state: string; qrBase64?: string; message?: string } | null>(null);
+  const [waTestPhone, setWaTestPhone] = useState("");
+
+  useEffect(() => {
+    if (page !== "whatsapp") return;
+    let alive = true;
+    const poll = () => {
+      getWhatsAppInstanceStatus().then((st) => {
+        if (alive) setWaStatus(st);
+      });
+    };
+    poll();
+    const id = setInterval(poll, 12000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [page]);
 
   // Search & Filter states
   const [custSearch, setCustSearch] = useState("");
@@ -840,22 +871,11 @@ export default function App() {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 11,
-                border: "2px solid #2DD4BF",
-                background: "rgba(45, 212, 191, 0.08)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#2DD4BF",
-                boxShadow: "0 0 20px rgba(45, 212, 191, 0.25)",
-              }}
-            >
-              <FileText size={22} />
-            </div>
+            <img
+              src="/logo.png"
+              alt="LendBook"
+              style={{ width: 46, height: 46, borderRadius: 12, objectFit: "cover" }}
+            />
             <div>
               <div style={{ fontSize: 22, fontWeight: 800, color: "#F8FAFC", letterSpacing: -0.4 }}>LendBook</div>
               <div style={{ fontSize: 13, color: "#94A3B8" }}>Finance workspace</div>
@@ -953,35 +973,32 @@ export default function App() {
 
               {authMsg && <p style={{ color: "#F59E0B", fontSize: 12.5, margin: 0 }}>{authMsg}</p>}
 
+              {authMode === "signin" && (
+                <div style={{ textAlign: "right", marginTop: -6 }}>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!email.trim()) {
+                        setAuthMsg("Enter your email above first, then click Forgot Password.");
+                        return;
+                      }
+                      const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+                      setAuthMsg(error ? error.message : `Password reset link sent to ${email.trim()}!`);
+                    }}
+                    style={{ background: "transparent", border: "none", color: "#2DD4BF", fontSize: 12.5, cursor: "pointer", padding: 0 }}
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
+              )}
+
               <button
                 type="submit"
                 className="btn btn-primary"
                 style={{ width: "100%", padding: "12px 16px", fontSize: 15, fontWeight: 700, marginTop: 4 }}
               >
-                {authMode === "signin" ? "Sign In" : "Create Account"}
+                Sign In to Cloud Vault
               </button>
-
-              <div style={{ textAlign: "center", fontSize: 13.5, color: "#94A3B8", marginTop: 4 }}>
-                {authMode === "signin" ? "New to LendBook? " : "Already have an account? "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthMode(authMode === "signin" ? "signup" : "signin");
-                    setAuthMsg("");
-                  }}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    color: "#2DD4BF",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    padding: 0,
-                    fontSize: 13.5,
-                  }}
-                >
-                  {authMode === "signin" ? "Create Account" : "Sign In"}
-                </button>
-              </div>
             </div>
           </form>
         </div>
@@ -999,7 +1016,11 @@ export default function App() {
     <div className="layout">
       <aside className="sidebar">
         <div className="brand-wrap">
-          <div className="brand-logo">L</div>
+          <img
+            src="/logo.png"
+            alt="LendBook"
+            style={{ width: 38, height: 38, borderRadius: 10, objectFit: "cover" }}
+          />
           <div>
             <div className="brand-title">LendBook</div>
             <div className="brand-sub">Finance workspace</div>
@@ -1013,6 +1034,7 @@ export default function App() {
           { id: "accounts", label: "Accounts & Ledger", icon: Landmark },
           { id: "expenses", label: "Expenses", icon: Receipt },
           { id: "assets", label: "Assets & Plans", icon: Building2 },
+          { id: "whatsapp", label: "WhatsApp Connect", icon: Send },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -1056,11 +1078,16 @@ export default function App() {
               </>
             )}
           </div>
-          <div className="user-pill">
+          <button
+            type="button"
+            className="user-pill"
+            onClick={() => setShowAccountModal(true)}
+            style={{ background: "transparent", border: "none", cursor: "pointer" }}
+          >
             <Bell size={16} color="#94A3B8" />
             <div className="avatar">FA</div>
             <span>Finance Admin</span>
-          </div>
+          </button>
         </header>
 
         <main className="main">
@@ -1414,7 +1441,41 @@ export default function App() {
                       </div>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                         <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={() => openLetterheadAgreement(activeLoanFile, accName)}><Printer size={13} /> PDF</button>
-                        <a className="btn btn-secondary" style={{ textDecoration: "none" }} target="_blank" rel="noreferrer" href={`https://wa.me/${waNum}?text=${encodeURIComponent(agrWaMsg)}`}><Send size={13} /> WhatsApp</a>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={waSending === "agr"}
+                          onClick={async () => {
+                            setWaSending("agr");
+                            const pdfBase64 = buildDocumentPdfBase64({
+                              title: "Loan Agreement",
+                              subtitle: `Official Agreement • ${activeLoanFile.agreement_no}`,
+                              refNo: `${activeLoanFile.loan_no} / ${activeLoanFile.agreement_no}`,
+                              rows: [
+                                ["Customer Name", c.full_name || "-"],
+                                ["Phone / WhatsApp", c.whatsapp_number || c.phone || "-"],
+                                ["NIC / ID", c.nic_number || "-"],
+                                ["Loan Number", activeLoanFile.loan_no || "-"],
+                                ["Agreement No", activeLoanFile.agreement_no || "-"],
+                                ["Principal Amount", `LKR ${Number(activeLoanFile.principal || 0).toLocaleString()}`],
+                                ["Interest Rate", `${activeLoanFile.interest_rate}% (${activeLoanFile.interest_type})`],
+                                ["Disbursement Account", accName],
+                                ["Start Date", new Date(activeLoanFile.start_date || activeLoanFile.created_at).toLocaleDateString()],
+                              ],
+                              footerNote: "Please review your Loan Agreement attached. Reply to confirm acceptance.",
+                            });
+                            const res = await sendWhatsAppPdfDirect({
+                              phone: c.whatsapp_number || c.phone || "",
+                              fileName: `Loan_Agreement_${activeLoanFile.agreement_no}.pdf`,
+                              caption: `Dear ${c.full_name || "Customer"},\n\nPlease find attached your official *Loan Agreement (${activeLoanFile.agreement_no})* for Loan *${activeLoanFile.loan_no}* (LKR ${Number(activeLoanFile.principal || 0).toLocaleString()} @ ${activeLoanFile.interest_rate}% ${activeLoanFile.interest_type}).\n\nThank you — LendBook`,
+                              pdfBase64,
+                            });
+                            setWaSending(null);
+                            notify(res.message, res.ok ? "ok" : "err");
+                          }}
+                        >
+                          <Send size={13} /> {waSending === "agr" ? "Sending..." : "WhatsApp"}
+                        </button>
                         {c.email && <a className="btn btn-secondary" style={{ textDecoration: "none" }} href={`mailto:${c.email}?subject=${encodeURIComponent(`Loan Agreement ${activeLoanFile.agreement_no}`)}&body=${encodeURIComponent(agrWaMsg)}`}><Mail size={13} /> Email</a>}
                       </div>
                     </div>
@@ -1449,7 +1510,39 @@ export default function App() {
                       {activeLoanFile.status === "settled" ? (
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                           <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={() => openLetterheadInvoice(activeLoanFile, accName)}><Printer size={13} /> PDF</button>
-                          <a className="btn btn-secondary" style={{ textDecoration: "none" }} target="_blank" rel="noreferrer" href={`https://wa.me/${waNum}?text=${encodeURIComponent(invWaMsg)}`}><Send size={13} /> WhatsApp</a>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            disabled={waSending === "inv"}
+                            onClick={async () => {
+                              setWaSending("inv");
+                              const pdfBase64 = buildDocumentPdfBase64({
+                                title: "Settlement Invoice",
+                                subtitle: `Official Paid Invoice • ${activeLoanFile.invoice_no}`,
+                                refNo: `${activeLoanFile.invoice_no} / ${activeLoanFile.loan_no}`,
+                                rows: [
+                                  ["Customer Name", c.full_name || "-"],
+                                  ["Loan Number", activeLoanFile.loan_no || "-"],
+                                  ["Invoice No", activeLoanFile.invoice_no || "-"],
+                                  ["Principal", `LKR ${Number(activeLoanFile.principal || 0).toLocaleString()}`],
+                                  ["Interest Accrued", `LKR ${loanCalc.accruedInterest.toLocaleString()}`],
+                                  ["Total Settlement", `LKR ${loanCalc.totalSettlement.toLocaleString()}`],
+                                  ["Status", "SETTLED"],
+                                ],
+                                footerNote: "Thank you for settling your loan with LendBook Financial Services.",
+                              });
+                              const res = await sendWhatsAppPdfDirect({
+                                phone: c.whatsapp_number || c.phone || "",
+                                fileName: `Settlement_Invoice_${activeLoanFile.invoice_no}.pdf`,
+                                caption: `Dear ${c.full_name || "Customer"},\n\nYour Loan *${activeLoanFile.loan_no}* has been settled. Attached is your official *Settlement Invoice (${activeLoanFile.invoice_no})* for LKR ${loanCalc.totalSettlement.toLocaleString()}.\n\nThank you — LendBook`,
+                                pdfBase64,
+                              });
+                              setWaSending(null);
+                              notify(res.message, res.ok ? "ok" : "err");
+                            }}
+                          >
+                            <Send size={13} /> {waSending === "inv" ? "Sending..." : "WhatsApp"}
+                          </button>
                           {c.email && <a className="btn btn-secondary" style={{ textDecoration: "none" }} href={`mailto:${c.email}?subject=${encodeURIComponent(`Settlement Invoice ${activeLoanFile.invoice_no}`)}&body=${encodeURIComponent(invWaMsg)}`}><Mail size={13} /> Email</a>}
                         </div>
                       ) : (
@@ -1739,7 +1832,37 @@ export default function App() {
                       </div>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                         <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={() => printBorrowedInvoice(activeBorrowedFile)}><Printer size={13} /> PDF</button>
-                        <a className="btn btn-secondary" style={{ textDecoration: "none" }} target="_blank" rel="noreferrer" href={`https://wa.me/${waNum}?text=${encodeURIComponent(brwWaMsg)}`}><Send size={13} /> WhatsApp</a>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={waSending === "brw"}
+                          onClick={async () => {
+                            setWaSending("brw");
+                            const pdfBase64 = buildDocumentPdfBase64({
+                              title: "Borrowed Capital Statement",
+                              subtitle: `Official Statement • ${activeBorrowedFile.borrowed_no}`,
+                              refNo: activeBorrowedFile.borrowed_no || "-",
+                              rows: [
+                                ["Lender Name", ln.name || "-"],
+                                ["Phone", ln.phone || "-"],
+                                ["Borrowed Amount", `LKR ${Number(activeBorrowedFile.amount || 0).toLocaleString()}`],
+                                ["Interest Rate", `${activeBorrowedFile.interest_rate}% (${activeBorrowedFile.interest_type})`],
+                                ["Deposit Account", accName],
+                                ["Status", String(activeBorrowedFile.status || "active").toUpperCase()],
+                              ],
+                            });
+                            const res = await sendWhatsAppPdfDirect({
+                              phone: ln.phone || "",
+                              fileName: `Borrowed_${activeBorrowedFile.borrowed_no}.pdf`,
+                              caption: `Hello ${ln.name || "Partner"},\n\nPlease find attached the *Borrowed Capital Statement (${activeBorrowedFile.borrowed_no})* for LKR ${Number(activeBorrowedFile.amount || 0).toLocaleString()}.\n\n— LendBook`,
+                              pdfBase64,
+                            });
+                            setWaSending(null);
+                            notify(res.message, res.ok ? "ok" : "err");
+                          }}
+                        >
+                          <Send size={13} /> {waSending === "brw" ? "Sending..." : "WhatsApp"}
+                        </button>
                         {ln.email && <a className="btn btn-secondary" style={{ textDecoration: "none" }} href={`mailto:${ln.email}?subject=${encodeURIComponent(`Borrowed ${activeBorrowedFile.borrowed_no}`)}&body=${encodeURIComponent(brwWaMsg)}`}><Mail size={13} /> Email</a>}
                       </div>
                     </div>
@@ -2330,8 +2453,205 @@ export default function App() {
               </>
             );
           })()}
+
+          {/* 8. WHATSAPP CONNECT & LIVE QR */}
+          {page === "whatsapp" && (
+            <>
+              <div className="page-head">
+                <h1 className="page-title">WhatsApp API Connect (Live QR)</h1>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={async () => {
+                      const st = await getWhatsAppInstanceStatus();
+                      setWaStatus(st);
+                    }}
+                  >
+                    Refresh Status / QR
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-amber"
+                    onClick={async () => {
+                      notify("Generating fresh WhatsApp QR...");
+                      const st = await resetWhatsAppInstance();
+                      setWaStatus(st);
+                    }}
+                  >
+                    Reset & New QR
+                  </button>
+                </div>
+              </div>
+
+              <div className="workspace-split">
+                <div className="card" style={{ textAlign: "center", padding: 28 }}>
+                  <h3 style={{ marginTop: 0 }}>Scan QR with Phone WhatsApp</h3>
+                  <p style={{ color: "#94A3B8", fontSize: 13 }}>
+                    Open WhatsApp on your phone → <strong>Linked Devices</strong> → <strong>Link a Device</strong>.
+                    QR auto-refreshes every 12 seconds.
+                  </p>
+                  <div style={{ margin: "16px 0" }}>
+                    <span className={`badge ${waStatus?.connected ? "badge-green" : "badge-amber"}`} style={{ fontSize: 13, padding: "6px 14px" }}>
+                      {waStatus?.connected ? "CONNECTED (READY)" : `STATUS: ${(waStatus?.state || "checking...").toUpperCase()}`}
+                    </span>
+                  </div>
+                  {waStatus?.connected ? (
+                    <div style={{ padding: 20, borderRadius: 12, background: "#064E3B33", border: "1px solid #10B981", color: "#34D399" }}>
+                      WhatsApp is linked and ready! You can now send PDFs + messages directly from Loans & Borrowed pages.
+                    </div>
+                  ) : waStatus?.qrBase64 ? (
+                    <div style={{ display: "inline-block", background: "#FFFFFF", padding: 14, borderRadius: 16 }}>
+                      <img src={waStatus.qrBase64} alt="WhatsApp Live QR" style={{ width: 260, height: 260, display: "block" }} />
+                    </div>
+                  ) : (
+                    <p style={{ color: "#94A3B8", fontSize: 13 }}>Loading QR code from {waCfg.apiUrl}...</p>
+                  )}
+                </div>
+
+                <div className="card">
+                  <h3 style={{ marginTop: 0 }}>Test Direct PDF + Message Send</h3>
+                  <div className="form-stack">
+                    <div>
+                      <label>Test WhatsApp Number (e.g. 0771234567)</label>
+                      <input
+                        placeholder="0771234567"
+                        value={waTestPhone}
+                        onChange={(e) => setWaTestPhone(e.target.value)}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={waSending === "test"}
+                      onClick={async () => {
+                        setWaSending("test");
+                        const pdfBase64 = buildDocumentPdfBase64({
+                          title: "LendBook WhatsApp Test Document",
+                          subtitle: "Direct Evolution API Verification",
+                          refNo: `TEST-${Date.now().toString().slice(-4)}`,
+                          rows: [
+                            ["System", "LendBook Cloud System"],
+                            ["Status", "WhatsApp Direct PDF Connected"],
+                            ["Date", new Date().toLocaleString()],
+                          ],
+                        });
+                        const res = await sendWhatsAppPdfDirect({
+                          phone: waTestPhone,
+                          fileName: "LendBook_Test_Document.pdf",
+                          caption: "Hello! This is a test PDF + message sent directly from LendBook Cloud System.",
+                          pdfBase64,
+                        });
+                        setWaSending(null);
+                        notify(res.message, res.ok ? "ok" : "err");
+                      }}
+                    >
+                      <Send size={14} /> {waSending === "test" ? "Sending..." : "Send Test PDF + Message"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
         </main>
       </div>
+
+      {/* Account & Password Management Modal */}
+      {showAccountModal && (
+        <div
+          onClick={() => setShowAccountModal(false)}
+          style={{ position: "fixed", inset: 0, background: "rgba(2, 6, 23, 0.8)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}
+        >
+          <div onClick={(e) => e.stopPropagation()} className="card" style={{ width: 420, marginBottom: 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+              <h3 style={{ margin: 0 }}>Account & Password Security</h3>
+              <button type="button" className="btn btn-secondary" onClick={() => setShowAccountModal(false)}><X size={14} /></button>
+            </div>
+            <p style={{ fontSize: 12.5, color: "#94A3B8", marginTop: 0 }}>
+              Signed in as: <strong style={{ color: "#F8FAFC" }}>{session.user.email}</strong>
+            </p>
+            <div className="form-stack">
+              <div>
+                <label>Set New Password (Min 6 characters)</label>
+                <input type="password" value={newAccountPassword} onChange={(e) => setNewAccountPassword(e.target.value)} placeholder="New password" />
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={async () => {
+                  if (newAccountPassword.length < 6) return notify("Password must be at least 6 characters.", "err");
+                  const { error } = await supabase.auth.updateUser({ password: newAccountPassword });
+                  if (error) return notify(error.message, "err");
+                  setNewAccountPassword("");
+                  setShowAccountModal(false);
+                  notify("Cloud password updated successfully!");
+                }}
+              >
+                Update Password
+              </button>
+
+              <div style={{ borderTop: "1px solid #1E293B", marginTop: 14, paddingTop: 14 }}>
+                <strong style={{ display: "block", fontSize: 13.5, color: "#2DD4BF", marginBottom: 8 }}>
+                  WhatsApp API (Direct PDF Dispatch)
+                </strong>
+                <div className="form-stack" style={{ gap: 8 }}>
+                  <input
+                    placeholder="API URL (e.g. http://localhost:8080)"
+                    value={waCfg.apiUrl}
+                    onChange={(e) => setWaCfg({ ...waCfg, apiUrl: e.target.value })}
+                  />
+                  <input
+                    placeholder="API Key"
+                    value={waCfg.apiKey}
+                    onChange={(e) => setWaCfg({ ...waCfg, apiKey: e.target.value })}
+                  />
+                  <input
+                    placeholder="Instance Name"
+                    value={waCfg.instanceName}
+                    onChange={(e) => setWaCfg({ ...waCfg, instanceName: e.target.value })}
+                  />
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ flex: 1 }}
+                      onClick={() => {
+                        saveWhatsAppConfig(waCfg);
+                        notify("WhatsApp API settings saved!");
+                      }}
+                    >
+                      Save API Settings
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      style={{ flex: 1 }}
+                      onClick={async () => {
+                        saveWhatsAppConfig(waCfg);
+                        const st = await getWhatsAppInstanceStatus();
+                        setWaStatus(st);
+                      }}
+                    >
+                      Check / Link QR
+                    </button>
+                  </div>
+                  {waStatus && (
+                    <div style={{ padding: 10, borderRadius: 10, background: "#0F172A", border: "1px solid #334155", fontSize: 12 }}>
+                      <div>Status: <strong style={{ color: waStatus.connected ? "#10B981" : "#F59E0B" }}>{waStatus.state}</strong> {waStatus.message ? `(${waStatus.message})` : ""}</div>
+                      {waStatus.qrBase64 && (
+                        <div style={{ marginTop: 8, textAlign: "center" }}>
+                          <img src={waStatus.qrBase64} alt="WhatsApp QR" style={{ width: 180, height: 180, borderRadius: 8, background: "#fff", padding: 6 }} />
+                          <div style={{ color: "#94A3B8", marginTop: 4 }}>Scan in WhatsApp → Linked Devices</div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* In-App Document Viewer Modal */}
       {previewDoc && (

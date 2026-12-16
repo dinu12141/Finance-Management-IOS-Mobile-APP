@@ -1,5 +1,33 @@
 import { storage } from "@/src/utils/storage";
 import { OwnerGuard } from "@/src/security/OwnerGuard";
+import { getSupabaseClient } from "@/src/lib/supabase";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuidString(val?: string | null): boolean {
+  return !!val && UUID_RE.test(val);
+}
+
+async function syncRowToSupabase(
+  table: "customers" | "loans" | "accounts" | "expenses" | "lenders" | "borrowed_money" | "assets",
+  payload: Record<string, any>
+): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    if (!client) return;
+    const { data: userRes } = await client.auth.getUser();
+    if (!userRes.user) return;
+    const row: Record<string, any> = { ...payload, owner_id: userRes.user.id };
+    if (row.id && isUuidString(row.id)) {
+      await client.from(table).upsert(row, { onConflict: "id" });
+    } else {
+      delete row.id;
+      await client.from(table).insert(row);
+    }
+  } catch {
+    // Non-blocking background sync
+  }
+}
 import {
   AppSettings,
   Customer,
@@ -118,7 +146,7 @@ export const db = {
     }
     return item;
   },
-  async saveCustomer(c: Customer) {
+  async saveCustomer(c: Customer, opts?: { skipCloud?: boolean }) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<Customer>(K_CUSTOMERS);
     const idx = arr.findIndex((x) => x.id === c.id);
@@ -129,6 +157,21 @@ export const db = {
     if (idx >= 0) arr[idx] = record;
     else arr.unshift(record);
     await writeArr(K_CUSTOMERS, arr);
+    if (!opts?.skipCloud) {
+      void syncRowToSupabase("customers", {
+        id: record.id,
+        customer_code: record.customerCode || `CUS-${Date.now().toString().slice(-5)}`,
+        full_name: record.name,
+        email: record.email || null,
+        phone: record.phone,
+        whatsapp_number: record.whatsappNumber || record.phone,
+        nic_number: record.nic || null,
+        address: record.address || null,
+        status: record.status || "active",
+        risk_level: record.riskLevel || "low",
+        notes: record.notes || null,
+      });
+    }
   },
   async softDeleteCustomer(id: string) {
     if (!activeOwnerId) throw new Error("No active owner session");
@@ -161,7 +204,7 @@ export const db = {
     const arr = await readArr<Loan>(K_LOANS);
     return arr.filter((l) => l.customerId === customerId && l.ownerId === activeOwnerId && !l.deleted);
   },
-  async saveLoan(l: Loan) {
+  async saveLoan(l: Loan, opts?: { skipCloud?: boolean }) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<Loan>(K_LOANS);
     const idx = arr.findIndex((x) => x.id === l.id);
@@ -172,6 +215,24 @@ export const db = {
     if (idx >= 0) arr[idx] = record;
     else arr.unshift(record);
     await writeArr(K_LOANS, arr);
+    if (!opts?.skipCloud && isUuidString(record.customerId)) {
+      void syncRowToSupabase("loans", {
+        id: record.id,
+        customer_id: record.customerId,
+        disbursement_account_id: isUuidString(record.disbursementAccountId) ? record.disbursementAccountId : null,
+        loan_no: record.loanNo || `LN-${Date.now().toString().slice(-6)}`,
+        agreement_no: record.agreementNo || `AGR-${Date.now().toString().slice(-6)}`,
+        invoice_no: record.invoiceNo || `INV-${Date.now().toString().slice(-6)}`,
+        principal: record.principal,
+        interest_rate: record.interestRate,
+        interest_type: record.interestType,
+        custom_days: record.customDays || null,
+        repayment_method: record.repaymentMethod,
+        start_date: record.startDate,
+        status: record.status,
+        settled_at: record.settledAt || null,
+      });
+    }
   },
   async softDeleteLoan(id: string) {
     if (!activeOwnerId) throw new Error("No active owner session");
@@ -240,7 +301,7 @@ export const db = {
     }
     return item;
   },
-  async saveLender(l: Lender) {
+  async saveLender(l: Lender, opts?: { skipCloud?: boolean }) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<Lender>(K_LENDERS);
     const idx = arr.findIndex((x) => x.id === l.id);
@@ -251,6 +312,18 @@ export const db = {
     if (idx >= 0) arr[idx] = record;
     else arr.unshift(record);
     await writeArr(K_LENDERS, arr);
+    if (!opts?.skipCloud) {
+      void syncRowToSupabase("lenders", {
+        id: record.id,
+        name: record.name,
+        phone: record.phone || null,
+        nic_or_reg: record.nic || null,
+        address: record.address || null,
+        bank_details: record.notes || null,
+        relationship_type: record.relationshipType || "bank",
+        status: record.status || "active",
+      });
+    }
   },
   async softDeleteLender(id: string) {
     if (!activeOwnerId) throw new Error("No active owner session");
@@ -283,7 +356,7 @@ export const db = {
     const arr = await readArr<BorrowedMoney>(K_BORROWED);
     return arr.filter((b) => b.lenderId === lenderId && b.ownerId === activeOwnerId && !b.deleted);
   },
-  async saveBorrowed(b: BorrowedMoney) {
+  async saveBorrowed(b: BorrowedMoney, opts?: { skipCloud?: boolean }) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<BorrowedMoney>(K_BORROWED);
     const idx = arr.findIndex((x) => x.id === b.id);
@@ -294,6 +367,20 @@ export const db = {
     if (idx >= 0) arr[idx] = record;
     else arr.unshift(record);
     await writeArr(K_BORROWED, arr);
+    if (!opts?.skipCloud && isUuidString(record.lenderId)) {
+      void syncRowToSupabase("borrowed_money", {
+        id: record.id,
+        lender_id: record.lenderId,
+        amount: record.amount,
+        start_date: record.startDate,
+        interest_enabled: record.interestEnabled,
+        interest_rate: record.interestRate,
+        interest_type: record.interestType,
+        custom_days: record.customDays || null,
+        repayment_method: record.repaymentMethod,
+        status: record.status,
+      });
+    }
   },
   async softDeleteBorrowed(id: string) {
     if (!activeOwnerId) throw new Error("No active owner session");
@@ -501,7 +588,7 @@ export const db = {
     }
     return item;
   },
-  async saveAsset(a: Asset) {
+  async saveAsset(a: Asset, opts?: { skipCloud?: boolean }) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<Asset>(K_ASSETS);
     const idx = arr.findIndex((x) => x.id === a.id);
@@ -512,6 +599,20 @@ export const db = {
     if (idx >= 0) arr[idx] = record;
     else arr.unshift(record);
     await writeArr(K_ASSETS, arr);
+    if (!opts?.skipCloud) {
+      void syncRowToSupabase("assets", {
+        id: record.id,
+        name: record.name,
+        asset_type: record.type,
+        purchase_value: record.purchaseValue,
+        current_value: record.currentValue,
+        purchase_date: record.purchaseDate,
+        location: record.location || null,
+        ownership_status: record.ownershipStatus,
+        custom_fields: record.customFields || null,
+        notes: record.notes || null,
+      });
+    }
   },
   async softDeleteAsset(id: string) {
     if (!activeOwnerId) throw new Error("No active owner session");
@@ -537,7 +638,7 @@ export const db = {
     if (item) OwnerGuard.assertCanRead(item.ownerId, activeOwnerId);
     return item;
   },
-  async saveAccount(acc: Account) {
+  async saveAccount(acc: Account, opts?: { skipCloud?: boolean }) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const arr = await readArr<Account>(K_ACCOUNTS);
     const idx = arr.findIndex((x) => x.id === acc.id);
@@ -567,6 +668,21 @@ export const db = {
       }
     }
     await writeArr(K_ACCOUNTS, arr);
+    if (!opts?.skipCloud) {
+      void syncRowToSupabase("accounts", {
+        id: record.id,
+        name: record.name,
+        account_type: record.accountType,
+        bank_name: record.bankName || null,
+        account_number_last4: record.accountNumberLast4 || null,
+        opening_balance: record.openingBalance,
+        current_balance: record.currentBalance,
+        credit_limit: record.creditLimit || null,
+        currency_code: record.currencyCode || "LKR",
+        is_active: record.isActive,
+        notes: record.notes || null,
+      });
+    }
   },
   async softDeleteAccount(id: string) {
     if (!activeOwnerId) throw new Error("No active owner session");
@@ -594,7 +710,7 @@ export const db = {
       .filter((e) => e.ownerId === activeOwnerId && !e.deleted)
       .sort((a, b) => (a.expenseDate < b.expenseDate ? 1 : -1));
   },
-  async recordExpenseWithLedger(exp: Expense) {
+  async recordExpenseWithLedger(exp: Expense, opts?: { skipCloud?: boolean }) {
     if (!activeOwnerId) throw new Error("No active owner session");
     const accounts = await readArr<Account>(K_ACCOUNTS);
     const accIdx = accounts.findIndex((a) => a.id === exp.accountId && a.ownerId === activeOwnerId && !a.deleted);
@@ -630,6 +746,24 @@ export const db = {
       createdAt: new Date().toISOString(),
     });
     await writeArr(K_ACCOUNT_TX, txArr);
+    if (!opts?.skipCloud && isUuidString(exp.accountId)) {
+      void syncRowToSupabase("expenses", {
+        id: record.id,
+        account_id: exp.accountId,
+        amount: exp.amount,
+        reason: exp.reason,
+        transaction_type: exp.transactionType,
+        category: exp.category,
+        expense_date: exp.expenseDate,
+        notes: exp.notes || null,
+      });
+      void syncRowToSupabase("accounts", {
+        id: acc.id,
+        name: acc.name,
+        account_type: acc.accountType,
+        current_balance: nextBalance,
+      });
+    }
   },
   async saveExpenseOnly(exp: Expense) {
     if (!activeOwnerId) throw new Error("No active owner session");
@@ -691,6 +825,14 @@ export const db = {
       createdAt: new Date().toISOString(),
     });
     await writeArr(K_ACCOUNT_TX, txArr);
+    if (isUuidString(acc.id)) {
+      void syncRowToSupabase("accounts", {
+        id: acc.id,
+        name: acc.name,
+        account_type: acc.accountType,
+        current_balance: nextBalance,
+      });
+    }
   },
 
   // --- INVESTMENT PLANS & VARIABLE SCHEDULES ---

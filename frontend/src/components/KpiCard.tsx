@@ -39,18 +39,18 @@ export function KpiCard({ label, amount, symbol, accent, size = "md", hint, icon
       {icon ? (
         <View
           style={{
-            width: 36,
-            height: 36,
+            width: 34,
+            height: 34,
             borderRadius: 10,
             backgroundColor: iconColor + "18",
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Ionicons name={icon} size={18} color={iconColor} />
+          <Ionicons name={icon} size={17} color={iconColor} />
         </View>
       ) : null}
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           style={{
             color: theme.colors.textSecondary,

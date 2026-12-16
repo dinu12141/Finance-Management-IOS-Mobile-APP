@@ -27,9 +27,9 @@ const dark = {
 };
 
 const light = {
-  background: "#F4F7F6",
+  background: "#F5F7FB",
   surface: "#FFFFFF",
-  surfaceElevated: "#EEF5F2",
+  surfaceElevated: "#EEF2F9",
   primary: "#067A52",
   primaryHover: "#056343",
   mintSoft: "#E6F6EF",

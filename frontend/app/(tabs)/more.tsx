@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/src/theme";
+import { BrandTopBar, GradientBanner, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 
 export default function MoreScreen() {
   const theme = useTheme();
@@ -15,26 +16,34 @@ export default function MoreScreen() {
       items: [
         {
           label: "Accounts & Ledger",
-          sublabel: "Bank, card and cash accounts",
-          icon: "layers-outline" as const,
+          sublabel: "Track accounts, record transactions and keep a clear ledger",
+          icon: "book" as const,
+          iconBg: "#2563EB",
+          iconColor: "#FFFFFF",
           route: "/accounts" as const,
         },
         {
           label: "Expenses",
-          sublabel: "Track daily and monthly spending",
-          icon: "receipt-outline" as const,
+          sublabel: "Log and manage daily, personal and shared expenses",
+          icon: "receipt" as const,
+          iconBg: "#FEF3C7",
+          iconColor: "#D97706",
           route: "/expenses" as const,
         },
         {
           label: "Family Money",
-          sublabel: "Interest-free loans and support",
-          icon: "people-outline" as const,
+          sublabel: "Coordinate household money, contributions and shared expenses",
+          icon: "people" as const,
+          iconBg: "#FFE4E6",
+          iconColor: "#E11D48",
           route: "/(tabs)/family" as const,
         },
         {
           label: "Assets & Net Worth",
-          sublabel: "Property, cash and asset values",
-          icon: "home-outline" as const,
+          sublabel: "Manage your assets and track your overall wealth",
+          icon: "home" as const,
+          iconBg: "#EDE9FE",
+          iconColor: "#7C3AED",
           route: "/(tabs)/assets" as const,
         },
       ],
@@ -44,14 +53,18 @@ export default function MoreScreen() {
       items: [
         {
           label: "Due Reminders",
-          sublabel: "Review loans past their due date",
-          icon: "calendar-outline" as const,
+          sublabel: "Set and track payment, collection and important reminders",
+          icon: "calendar" as const,
+          iconBg: "#CCFBF1",
+          iconColor: "#0D9488",
           route: "/(tabs)/due" as const,
         },
         {
           label: "Settings & Security",
-          sublabel: "PIN, notifications, currency and backups",
-          icon: "shield-checkmark-outline" as const,
+          sublabel: "Customize your app, manage preferences and keep your data secure",
+          icon: "shield-checkmark" as const,
+          iconBg: "#E0E7FF",
+          iconColor: "#4F46E5",
           route: "/(tabs)/settings" as const,
         },
       ],
@@ -61,46 +74,61 @@ export default function MoreScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ paddingTop: insets.top + 14, paddingHorizontal: 18, paddingBottom: 110 }}
+      contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 18, paddingBottom: 110 }}
     >
-      <View style={{ marginBottom: 18 }}>
-        <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
-          LendBook
-        </Text>
-        <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 30, marginTop: 2 }}>
-          More
-        </Text>
-      </View>
+      <BrandTopBar
+        accentColor="#7C3AED"
+        rightContent={
+          <Pressable
+            onPress={() => router.push("/(tabs)/due")}
+            style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: theme.colors.border, alignItems: "center", justifyContent: "center" }}
+          >
+            <Ionicons name="notifications-outline" size={18} color={theme.colors.textPrimary} />
+          </Pressable>
+        }
+      />
+
+      <GradientBanner
+        colors={SCREEN_GRADIENTS.more}
+        icon="grid"
+        title="More"
+        subtitle="Manage your money, tools and app settings"
+      />
 
       {menuGroups.map((group, gi) => (
-        <View key={gi} style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-          <Text style={[styles.groupTitle, { color: theme.colors.textPrimary, fontFamily: theme.fonts.heading }]}>
+        <View key={gi} style={{ marginBottom: 18 }}>
+          <Text style={[styles.groupTitle, { color: "#3730A3", fontFamily: theme.fonts.heading }]}>
             {group.title}
           </Text>
-          {group.items.map((item, ii) => (
-            <Pressable
-              key={ii}
-              onPress={() => router.push(item.route as any)}
-              style={({ pressed }) => [
-                styles.itemRow,
-                ii < group.items.length - 1 && { borderBottomColor: theme.colors.border, borderBottomWidth: 1 },
-                { opacity: pressed ? 0.7 : 1 },
-              ]}
-            >
-              <View style={[styles.iconContainer, { backgroundColor: theme.colors.mintSoft }]}>
-                <Ionicons name={item.icon} size={21} color={theme.colors.primary} />
-              </View>
-              <View style={styles.textContainer}>
-                <Text style={[styles.label, { color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi }]}>
-                  {item.label}
-                </Text>
-                <Text style={[styles.sublabel, { color: theme.colors.textSecondary, fontFamily: theme.fonts.body }]}>
-                  {item.sublabel}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-            </Pressable>
-          ))}
+          <View style={{ gap: 10 }}>
+            {group.items.map((item, ii) => (
+              <Pressable
+                key={ii}
+                onPress={() => router.push(item.route as any)}
+                style={({ pressed }) => [
+                  styles.itemRow,
+                  {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.border,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <View style={[styles.iconContainer, { backgroundColor: item.iconBg }]}>
+                  <Ionicons name={item.icon} size={21} color={item.iconColor} />
+                </View>
+                <View style={styles.textContainer}>
+                  <Text style={[styles.label, { color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi }]}>
+                    {item.label}
+                  </Text>
+                  <Text style={[styles.sublabel, { color: theme.colors.textSecondary, fontFamily: theme.fonts.body }]}>
+                    {item.sublabel}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            ))}
+          </View>
         </View>
       ))}
     </ScrollView>
@@ -110,38 +138,24 @@ export default function MoreScreen() {
 const styles = StyleSheet.create({
   groupTitle: {
     fontSize: 17,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 6,
-  },
-  card: {
-    borderRadius: 20,
-    borderWidth: 1,
-    overflow: "hidden",
-    marginBottom: 18,
+    marginBottom: 10,
   },
   itemRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 12,
   },
   iconContainer: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
-  textContainer: {
-    flex: 1,
-    marginLeft: 14,
-  },
-  label: {
-    fontSize: 15.5,
-  },
-  sublabel: {
-    fontSize: 12.5,
-    marginTop: 2,
-  },
+  textContainer: { flex: 1 },
+  label: { fontSize: 15.5 },
+  sublabel: { fontSize: 12, marginTop: 2, lineHeight: 16 },
 });

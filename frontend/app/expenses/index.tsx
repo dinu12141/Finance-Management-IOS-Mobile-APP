@@ -6,9 +6,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
 import { db } from "@/src/db/store";
-import { ScreenHeader } from "@/src/components/ScreenHeader";
 import { EmptyState } from "@/src/components/EmptyState";
 import { FAB } from "@/src/components/FAB";
+import { BrandTopBar, GradientBanner, PastelStatCard, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 
 export default function ExpensesScreen() {
   const theme = useTheme();
@@ -66,32 +66,37 @@ export default function ExpensesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <ScreenHeader title="Expenses" subtitle="Track Credit & Debit spending" onBack={() => router.back()} />
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 20,
-          paddingTop: 12,
+          paddingTop: insets.top + 12,
           paddingBottom: insets.bottom + 100,
         }}
       >
+        <BrandTopBar showBack accentColor="#F59E0B" />
+        <GradientBanner
+          colors={SCREEN_GRADIENTS.expenses}
+          icon="wallet-outline"
+          title="Expenses"
+          subtitle="Track and manage your daily & monthly expenses"
+        />
+
         {/* Daily & Monthly Summary */}
-        <View style={styles.kpiRow}>
-          <View style={[styles.kpiCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-            <Text style={[styles.kpiLabel, { color: theme.colors.textSecondary, fontFamily: theme.fonts.medium }]}>
-              Today Expenses
-            </Text>
-            <Text style={[styles.kpiVal, { color: theme.colors.danger, fontFamily: theme.fonts.mono }]}>
-              {currency} {todayTotal.toLocaleString()}
-            </Text>
-          </View>
-          <View style={[styles.kpiCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-            <Text style={[styles.kpiLabel, { color: theme.colors.textSecondary, fontFamily: theme.fonts.medium }]}>
-              This Month
-            </Text>
-            <Text style={[styles.kpiVal, { color: theme.colors.textPrimary, fontFamily: theme.fonts.mono }]}>
-              {currency} {monthTotal.toLocaleString()}
-            </Text>
-          </View>
+        <View style={{ flexDirection: "row", gap: 10, marginBottom: 14 }}>
+          <PastelStatCard
+            icon="cart-outline"
+            iconColor="#EA580C"
+            iconBg="#FFEDD5"
+            label="Today"
+            value={`${currency} ${todayTotal.toLocaleString()}`}
+          />
+          <PastelStatCard
+            icon="calendar-outline"
+            iconColor="#7C3AED"
+            iconBg="#EDE9FE"
+            label="This Month"
+            value={`${currency} ${monthTotal.toLocaleString()}`}
+          />
         </View>
 
         {/* Filter Chips */}

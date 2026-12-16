@@ -13,6 +13,7 @@ import { Currency } from "@/src/components/Currency";
 import { ProfitChart } from "@/src/components/ProfitChart";
 import { CustomerRow } from "@/src/components/CustomerRow";
 import { computeNetWorth } from "@/src/services/netWorthService";
+import { BrandTopBar, PastelStatCard, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 
 export default function Dashboard() {
   const theme = useTheme();
@@ -20,6 +21,51 @@ export default function Dashboard() {
   const { customers, loans, payments, borrowed, borrowedPayments, assets, familyMoney, familyPayments, settings, refresh, currentUser, logout } = useApp();
   const [refreshing, setRefreshing] = React.useState(false);
   const [profileModalVisible, setProfileModalVisible] = useState(false);
+  const [trendRange, setTrendRange] = useState<1 | 3 | 6 | 12>(1);
+  const [trendMenuOpen, setTrendMenuOpen] = useState(false);
+
+  const incomeTrend = useMemo(() => {
+    const now = new Date();
+    if (trendRange === 1) {
+      // Last 1 month split into 4 weekly buckets
+      const buckets: number[] = [];
+      const labels: string[] = ["Wk 1", "Wk 2", "Wk 3", "Wk 4"];
+      for (let w = 3; w >= 0; w--) {
+        const end = new Date(now);
+        end.setDate(now.getDate() - w * 7);
+        end.setHours(23, 59, 59, 999);
+        const start = new Date(end);
+        start.setDate(end.getDate() - 6);
+        start.setHours(0, 0, 0, 0);
+        const total = payments
+          .filter((p) => {
+            const d = new Date(p.date);
+            return d >= start && d <= end && (p.type === "interest" || p.type === "penalty");
+          })
+          .reduce((a, p) => a + p.amount, 0);
+        buckets.push(total);
+      }
+      return { data: buckets, labels };
+    }
+
+    const months: number[] = [];
+    const labels: string[] = [];
+    for (let i = trendRange - 1; i >= 0; i--) {
+      const m = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      m.setHours(0, 0, 0, 0);
+      const next = new Date(m);
+      next.setMonth(next.getMonth() + 1);
+      const total = payments
+        .filter((p) => {
+          const d = new Date(p.date);
+          return d >= m && d < next && (p.type === "interest" || p.type === "penalty");
+        })
+        .reduce((a, p) => a + p.amount, 0);
+      months.push(total);
+      labels.push(m.toLocaleDateString(undefined, { month: "short" }));
+    }
+    return { data: months, labels };
+  }, [payments, trendRange]);
 
   const metrics = useMemo(
     () => computeDashboard(customers, loans, payments),
@@ -68,137 +114,196 @@ export default function Dashboard() {
   }
 
   const quickActions = [
-    { label: "Add Customer", icon: "person-add-outline" as const, onPress: () => router.push("/customer/new"), color: theme.colors.primary },
-    { label: "Add Loan", icon: "layers-outline" as const, onPress: () => router.push("/loan/new"), color: theme.colors.primary },
-    { label: "Collect Payment", icon: "wallet-outline" as const, onPress: () => router.push("/payment/new"), color: theme.colors.primary },
-    { label: "Borrow Money", icon: "cash-outline" as const, onPress: () => router.push("/borrowed/new"), color: theme.colors.primary },
-    { label: "Family Money", icon: "people-outline" as const, onPress: () => router.push("/(tabs)/family"), color: theme.colors.primary },
-    { label: "Manage Assets", icon: "home-outline" as const, onPress: () => router.push("/(tabs)/assets"), color: theme.colors.primary },
+    { label: "Add\nCustomer", icon: "people-outline" as const, onPress: () => router.push("/customer/new"), color: "#0D9488", bg: "#CCFBF1" },
+    { label: "Add\nLoan", icon: "document-text-outline" as const, onPress: () => router.push("/loan/new"), color: "#7C3AED", bg: "#EDE9FE" },
+    { label: "Collect\nPayment", icon: "wallet-outline" as const, onPress: () => router.push("/payment/new"), color: "#D97706", bg: "#FEF3C7" },
+    { label: "Borrow\nMoney", icon: "cash-outline" as const, onPress: () => router.push("/borrowed/new"), color: "#E11D48", bg: "#FFE4E6" },
+    { label: "Family\nMoney", icon: "people-circle-outline" as const, onPress: () => router.push("/(tabs)/family"), color: "#2563EB", bg: "#DBEAFE" },
+    { label: "Manage\nAssets", icon: "layers-outline" as const, onPress: () => router.push("/(tabs)/assets"), color: "#16A34A", bg: "#DCFCE7" },
   ];
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 100 }}
+      contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 100 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
       testID="dashboard-scroll"
     >
-      {/* Clean LendBook Overview Header */}
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, marginBottom: 16 }}>
-        <View>
-          <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
-            LendBook
-          </Text>
-          <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 28, letterSpacing: -0.5 }}>
-            Overview
-          </Text>
-          <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.body, fontSize: 12, marginTop: 2 }}>
-            {new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}
-          </Text>
-        </View>
-        <Pressable
-          onPress={() => setProfileModalVisible(true)}
-          style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }]}
-          testID="profile-icon"
-        >
-          <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.colors.mintSoft, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 14 }}>
-              {(settings.lenderName || "FA").slice(0, 2).toUpperCase()}
-            </Text>
-          </View>
-        </Pressable>
+      {/* Top Bar */}
+      <View style={{ paddingHorizontal: 20 }}>
+        <BrandTopBar
+          accentColor="#0D9488"
+          rightContent={
+            <>
+              <Pressable
+                onPress={() => router.push("/(tabs)/due")}
+                style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: theme.colors.border, alignItems: "center", justifyContent: "center" }}
+              >
+                <Ionicons name="notifications-outline" size={19} color={theme.colors.textPrimary} />
+                {overdueLoans.length > 0 && <View style={{ position: "absolute", top: 7, right: 8, width: 7, height: 7, borderRadius: 4, backgroundColor: "#E11D48" }} />}
+              </Pressable>
+              <Pressable
+                onPress={() => setProfileModalVisible(true)}
+                style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }]}
+                testID="profile-icon"
+              >
+                <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: "#047857", alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
+                    {(settings.lenderName || "AD").slice(0, 2).toUpperCase()}
+                  </Text>
+                </View>
+              </Pressable>
+            </>
+          }
+        />
       </View>
 
-      {/* Net Worth Hero Card (Navy + Emerald Pill Button) */}
+      {/* Emerald-Teal Overview Hero Card */}
       <Pressable
         onPress={() => router.push("/(tabs)/assets")}
         style={({ pressed }) => [
           {
             marginHorizontal: 20,
-            marginBottom: 18,
-            borderRadius: 20,
+            marginBottom: 14,
+            borderRadius: 22,
             overflow: "hidden",
-            opacity: pressed ? 0.95 : 1,
+            opacity: pressed ? 0.96 : 1,
+            shadowColor: "#047857",
+            shadowOpacity: 0.18,
+            shadowRadius: 12,
+            shadowOffset: { width: 0, height: 6 },
+            elevation: 4,
           }
         ]}
         testID="net-worth-banner"
       >
         <LinearGradient
-          colors={["#0B192C", "#132944"]}
+          colors={SCREEN_GRADIENTS.dashboard}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{ padding: 20 }}
         >
-          <Text style={{ color: "#CBD5E1", fontFamily: theme.fonts.medium, fontSize: 13 }}>
-            Estimated net worth
+          <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.heading, fontSize: 21 }}>
+            Overview Dashboard
           </Text>
-          <Currency amount={netWorthVal} symbol={settings.currency} color="#FFFFFF" style={{ fontSize: 30, fontFamily: theme.fonts.heading, marginTop: 4 }} />
-          <View style={{ alignSelf: "flex-start", marginTop: 14, backgroundColor: theme.colors.primary, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
+          <Text style={{ color: "rgba(255,255,255,0.88)", fontFamily: theme.fonts.body, fontSize: 12.5, marginTop: 3 }}>
+            {new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}
+          </Text>
+          <Text style={{ color: "rgba(255,255,255,0.85)", fontFamily: theme.fonts.medium, fontSize: 12.5, marginTop: 12 }}>
+            Net Worth
+          </Text>
+          <Currency amount={netWorthVal} symbol={settings.currency} color="#FFFFFF" style={{ fontSize: 30, fontFamily: theme.fonts.heading, marginTop: 2 }} />
+          <View style={{ alignSelf: "flex-start", marginTop: 14, backgroundColor: "#FFFFFF", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Ionicons name="layers-outline" size={14} color="#047857" />
+            <Text style={{ color: "#0F172A", fontFamily: theme.fonts.headingSemi, fontSize: 12.5 }}>
               Manage Assets
             </Text>
-            <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
+            <Ionicons name="chevron-forward" size={14} color="#0F172A" />
           </View>
         </LinearGradient>
       </Pressable>
 
-      {/* Net Position Hero Panel */}
-      <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
+      {/* 2x2 Pastel Summary Grid */}
+      <View style={{ paddingHorizontal: 20, marginBottom: 14, gap: 10 }}>
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <PastelStatCard
+            icon="cash-outline"
+            iconColor="#16A34A"
+            iconBg="#DCFCE7"
+            label="Money Lent"
+            value={`${settings.currency || "Rs"} ${metrics.totalLent.toLocaleString()}`}
+          />
+          <PastelStatCard
+            icon="arrow-down-circle-outline"
+            iconColor="#E11D48"
+            iconBg="#FFE4E6"
+            label="Money Borrowed"
+            value={`${settings.currency || "Rs"} ${bMetrics.totalBorrowed.toLocaleString()}`}
+          />
+        </View>
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <PastelStatCard
+            icon="stats-chart-outline"
+            iconColor="#7C3AED"
+            iconBg="#EDE9FE"
+            label="Net Interest Profit"
+            value={`${settings.currency || "Rs"} ${netProfit.toLocaleString()}`}
+          />
+          <PastelStatCard
+            icon="wallet-outline"
+            iconColor="#0D9488"
+            iconBg="#CCFBF1"
+            label="Net Cash Position"
+            value={`${settings.currency || "Rs"} ${netCashPosition.toLocaleString()}`}
+          />
+        </View>
+      </View>
+
+      {/* Separate Interest Income Chart Card */}
+      <View style={{ paddingHorizontal: 20, marginBottom: 18 }}>
         <View style={[styles.hero, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-          {/* Top row: Money Lent vs Money Borrowed */}
-          <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 16 }}>
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.primary, marginRight: 6 }} />
-                <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.medium, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.6 }}>
-                  Money Lent (Receivables)
-                </Text>
-              </View>
-              <Currency amount={metrics.totalLent} size="lg" color={theme.colors.primary} symbol={settings.currency} />
-            </View>
-            <View style={{ flex: 1, alignItems: "flex-end" }}>
-              <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4 }}>
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.danger, marginRight: 6 }} />
-                <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.medium, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.6 }}>
-                  Money Borrowed
-                </Text>
-              </View>
-              <Currency amount={bMetrics.totalBorrowed} size="lg" color={theme.colors.danger} symbol={settings.currency} />
-            </View>
-          </View>
-
-          {/* Divider */}
-          <View style={{ height: 1, backgroundColor: theme.colors.border, marginBottom: 16 }} />
-
-          {/* Net Profit & Cash Position */}
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.medium, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 4 }}>
-                Net Interest Profit
-              </Text>
-              <Currency amount={netProfit} size="md" color={netProfit >= 0 ? theme.colors.primary : theme.colors.danger} symbol={settings.currency} />
-            </View>
-            <View style={{ flex: 1, alignItems: "flex-end" }}>
-              <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.medium, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 4 }}>
-                Net Cash Position
-              </Text>
-              <Currency amount={netCashPosition} size="md" color={netCashPosition >= 0 ? theme.colors.primary : theme.colors.danger} symbol={settings.currency} />
-            </View>
-          </View>
-
-          {/* Chart */}
-          <View style={{ marginTop: 16 }}>
-            <ProfitChart data={metrics.monthlyTrend} height={100} />
-            <Text style={{ color: theme.colors.textMuted, fontSize: 10, marginTop: 8, fontFamily: theme.fonts.body }}>
-              Interest income — last 6 months
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+            <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi, fontSize: 16 }}>
+              Interest Income
             </Text>
+            <Pressable
+              onPress={() => setTrendMenuOpen((v) => !v)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 999,
+                backgroundColor: "#F1F5F9",
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              }}
+              testID="interest-range-selector"
+            >
+              <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 12 }}>
+                {trendRange === 1 ? "Last 1 month" : `Last ${trendRange} months`}
+              </Text>
+              <Ionicons name={trendMenuOpen ? "chevron-up" : "chevron-down"} size={14} color={theme.colors.textSecondary} />
+            </Pressable>
           </View>
+
+          {trendMenuOpen && (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+              {([1, 3, 6, 12] as const).map((m) => {
+                const active = trendRange === m;
+                return (
+                  <Pressable
+                    key={m}
+                    onPress={() => {
+                      setTrendRange(m);
+                      setTrendMenuOpen(false);
+                    }}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      backgroundColor: active ? "#047857" : "#F8FAFC",
+                      borderWidth: 1,
+                      borderColor: active ? "#047857" : theme.colors.border,
+                    }}
+                  >
+                    <Text style={{ color: active ? "#FFFFFF" : theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 11.5 }}>
+                      {m === 1 ? "1 Month" : `${m} Months`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+
+          <ProfitChart data={incomeTrend.data} labels={incomeTrend.labels} height={110} />
         </View>
       </View>
 
       {/* Quick Actions Grid */}
       <View style={{ paddingHorizontal: 20, marginBottom: 24 }}>
-        <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.medium, fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase", marginBottom: 12 }}>
+        <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 16, marginBottom: 10 }}>
           Quick Actions
         </Text>
         <View style={{ gap: 10 }}>
@@ -209,16 +314,24 @@ export default function Dashboard() {
                 onPress={a.onPress}
                 testID={`qa-${a.label.toLowerCase().replace(/\s+/g, "-")}`}
                 style={({ pressed }) => [
-                  styles.actionGridButton,
                   {
+                    flex: 1,
                     backgroundColor: theme.colors.surface,
                     borderColor: theme.colors.border,
+                    borderWidth: 1,
+                    borderRadius: 16,
+                    padding: 10,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 8,
                     transform: [{ scale: pressed ? 0.96 : 1 }],
                   }
                 ]}
               >
-                <Ionicons name={a.icon} size={22} color={theme.colors.primary} />
-                <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi, fontSize: 11.5, marginTop: 8, textAlign: "center" }}>
+                <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: a.bg, alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name={a.icon} size={17} color={a.color} />
+                </View>
+                <Text style={{ flex: 1, color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi, fontSize: 11, lineHeight: 14 }}>
                   {a.label}
                 </Text>
               </Pressable>
@@ -231,16 +344,24 @@ export default function Dashboard() {
                 onPress={a.onPress}
                 testID={`qa-${a.label.toLowerCase().replace(/\s+/g, "-")}`}
                 style={({ pressed }) => [
-                  styles.actionGridButton,
                   {
+                    flex: 1,
                     backgroundColor: theme.colors.surface,
                     borderColor: theme.colors.border,
+                    borderWidth: 1,
+                    borderRadius: 16,
+                    padding: 10,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 8,
                     transform: [{ scale: pressed ? 0.96 : 1 }],
                   }
                 ]}
               >
-                <Ionicons name={a.icon} size={22} color={theme.colors.primary} />
-                <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi, fontSize: 11.5, marginTop: 8, textAlign: "center" }}>
+                <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: a.bg, alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name={a.icon} size={17} color={a.color} />
+                </View>
+                <Text style={{ flex: 1, color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi, fontSize: 11, lineHeight: 14 }}>
                   {a.label}
                 </Text>
               </Pressable>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, Alert, KeyboardAvoidingView, Platform, Pressable } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Alert, KeyboardAvoidingView, Platform, Pressable, Modal, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -9,6 +9,10 @@ import { FormField } from "@/src/components/FormField";
 import { PrimaryButton } from "@/src/components/PrimaryButton";
 import { authService, UserProfile } from "@/src/services/auth";
 import { db } from "@/src/db/store";
+import { getSupabaseClient } from "@/src/lib/supabase";
+import { pullFromSupabase, syncLocalToSupabase } from "@/src/services/cloudSync";
+import { LinearGradient } from "expo-linear-gradient";
+import { SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 
 export default function Login() {
   const theme = useTheme();
@@ -22,6 +26,10 @@ export default function Login() {
   const [pin, setPin] = useState("");
   const [usePassword, setUsePassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [recoverVisible, setRecoverVisible] = useState(false);
+  const [recoverEmail, setRecoverEmail] = useState("");
+  const [recoverNewPass, setRecoverNewPass] = useState("");
+  const [recoverNewPin, setRecoverNewPin] = useState("");
 
   const { selectUserId } = useLocalSearchParams<{ selectUserId?: string }>();
 
@@ -62,12 +70,13 @@ export default function Login() {
         setCurrentUser(selectedUser);
         setUnlocked(true);
         await refresh();
+        pullFromSupabase().then((r) => { if (r.ok) refresh(); }).catch(() => {});
         router.replace("/(tabs)");
       } else {
-        // Authenticating via Password
-        const targetEmail = selectedUser ? selectedUser.email : email;
-        if (!targetEmail.trim()) {
-          Alert.alert("Required", "Please enter your Email or Phone.");
+        // Authenticating via Cloud Email & Password (single unified Supabase account)
+        const targetEmail = (selectedUser ? selectedUser.email : email).trim();
+        if (!targetEmail) {
+          Alert.alert("Required", "Please enter your Cloud Email.");
           setLoading(false);
           return;
         }
@@ -76,8 +85,41 @@ export default function Login() {
           setLoading(false);
           return;
         }
-        await login(targetEmail, password);
-        router.replace("/(tabs)");
+
+        const supa = getSupabaseClient();
+        if (supa) {
+          const { data: supaAuth, error: supaErr } = await supa.auth.signInWithPassword({
+            email: targetEmail,
+            password,
+          });
+          if (supaErr || !supaAuth.user) {
+            throw new Error(supaErr?.message || "Invalid Supabase Cloud credentials.");
+          }
+
+          let localUser = users.find((u) => u.email.toLowerCase() === targetEmail.toLowerCase()) || null;
+          if (!localUser) {
+            localUser = await authService.registerUser(
+              (supaAuth.user.user_metadata?.full_name as string) || "LendBook Admin",
+              targetEmail,
+              password,
+              "1234"
+            );
+          } else {
+            await authService.resetCredentials(localUser.id, password);
+            await authService.startSession(localUser.id);
+          }
+
+          db.setOwnerId(localUser.id);
+          setCurrentUser(localUser);
+          setUnlocked(true);
+          await syncLocalToSupabase().catch(() => {});
+          await pullFromSupabase().catch(() => {});
+          await refresh();
+          router.replace("/(tabs)");
+        } else {
+          await login(targetEmail, password);
+          router.replace("/(tabs)");
+        }
       }
     } catch (err: any) {
       Alert.alert("Login Failed", err.message || "Invalid credentials.");
@@ -95,24 +137,40 @@ export default function Login() {
         contentContainerStyle={{ padding: 24, paddingTop: insets.top + 40, paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ marginBottom: 18 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 }}>
-            <View style={{ width: 32, height: 32, borderRadius: 8, borderWidth: 1.5, borderColor: theme.colors.primary, alignItems: "center", justifyContent: "center" }}>
-              <Ionicons name="document-text-outline" size={18} color={theme.colors.primary} />
-            </View>
-            <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 20 }}>
+        <LinearGradient
+          colors={SCREEN_GRADIENTS.login}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ borderRadius: 22, padding: 20, marginBottom: 20, overflow: "hidden" }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 14 }}>
+            <Image
+              source={require("@/assets/images/icon.png")}
+              style={{ width: 34, height: 34, borderRadius: 10 }}
+            />
+            <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.heading, fontSize: 19 }}>
               LendBook
             </Text>
           </View>
-          <View style={{ backgroundColor: "#0B192C", borderRadius: 18, padding: 20 }}>
-            <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.heading, fontSize: 22 }}>
-              Welcome to LendBook
-            </Text>
-            <Text style={{ color: "#CBD5E1", fontFamily: theme.fonts.body, fontSize: 13, marginTop: 6, lineHeight: 19 }}>
-              Your local-first finance vault for loans, payables, and family money.
-            </Text>
+          <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.heading, fontSize: 25, lineHeight: 30 }}>
+            Welcome to{"\n"}LendBook,
+          </Text>
+          <Text style={{ color: "rgba(255,255,255,0.88)", fontFamily: theme.fonts.body, fontSize: 13.5, marginTop: 6 }}>
+            local-first finance vault.
+          </Text>
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 14 }}>
+            {[
+              { icon: "layers-outline" as const, label: "Lend", bg: "#EDE9FE", fg: "#5B21B6" },
+              { icon: "cash-outline" as const, label: "Borrow", bg: "#CCFBF1", fg: "#0F766E" },
+              { icon: "shield-checkmark-outline" as const, label: "Track", bg: "#E0F2FE", fg: "#0369A1" },
+            ].map((pill) => (
+              <View key={pill.label} style={{ flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: pill.bg, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
+                <Ionicons name={pill.icon} size={13} color={pill.fg} />
+                <Text style={{ color: pill.fg, fontFamily: theme.fonts.headingSemi, fontSize: 11.5 }}>{pill.label}</Text>
+              </View>
+            ))}
           </View>
-        </View>
+        </LinearGradient>
 
         {/* Profiles section if users exist */}
         {users.length > 0 && (
@@ -156,18 +214,6 @@ export default function Login() {
                 );
               })}
               
-              {/* Register New Account Card */}
-              <Pressable
-                onPress={() => router.push("/onboarding")}
-                style={[styles.profileCard, { backgroundColor: "transparent", borderStyle: "dashed", borderColor: theme.colors.border }]}
-              >
-                <View style={[styles.avatar, { backgroundColor: theme.colors.surface, borderStyle: "dashed", borderWidth: 1, borderColor: theme.colors.border }]}>
-                  <Ionicons name="add" size={20} color={theme.colors.textSecondary} />
-                </View>
-                <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 13, marginTop: 8 }}>
-                  Add Account
-                </Text>
-              </Pressable>
             </ScrollView>
           </View>
         )}
@@ -253,15 +299,70 @@ export default function Login() {
               )}
             </View>
           )}
-        </View>
 
-        {users.length === 0 && (
-          <Pressable onPress={() => router.push("/onboarding")} style={{ marginTop: 20, alignItems: "center" }}>
-            <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.medium, fontSize: 14 }}>
-              Register new account
+          <Pressable
+            onPress={() => {
+              setRecoverEmail(selectedUser?.email || email || "");
+              setRecoverVisible(true);
+            }}
+            style={{ marginTop: 14, alignItems: "center" }}
+          >
+            <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.medium, fontSize: 13 }}>
+              Forgot Password or PIN?
             </Text>
           </Pressable>
-        )}
+        </View>
+
+        <Modal visible={recoverVisible} transparent animationType="fade" onRequestClose={() => setRecoverVisible(false)}>
+          <View style={{ flex: 1, backgroundColor: "rgba(15,23,42,0.65)", justifyContent: "center", padding: 20 }}>
+            <View style={{ backgroundColor: theme.colors.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: theme.colors.border }}>
+              <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 18, marginBottom: 6 }}>
+                Recover Password / PIN
+              </Text>
+              <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.body, fontSize: 12.5, marginBottom: 14 }}>
+                Reset your local vault password & PIN, or send a Supabase cloud reset email.
+              </Text>
+              <FormField label="Registered Email / Phone" value={recoverEmail} onChangeText={setRecoverEmail} autoCapitalize="none" />
+              <FormField label="New Password (for local reset)" value={recoverNewPass} onChangeText={setRecoverNewPass} secureTextEntry placeholder="Min 4 characters" />
+              <FormField label="New PIN (4-6 digits, optional)" value={recoverNewPin} onChangeText={(v) => setRecoverNewPin(v.replace(/[^0-9]/g, "").slice(0, 6))} keyboardType="number-pad" secureTextEntry />
+              <PrimaryButton
+                title="Reset Local Password & PIN"
+                onPress={async () => {
+                  const match = users.find((u) => u.email.toLowerCase() === recoverEmail.trim().toLowerCase());
+                  if (!match) {
+                    Alert.alert("Not Found", "No local profile matches that email/phone.");
+                    return;
+                  }
+                  if (recoverNewPass.length < 4) {
+                    Alert.alert("Invalid", "Enter a new password (at least 4 characters).");
+                    return;
+                  }
+                  await authService.resetCredentials(match.id, recoverNewPass, recoverNewPin);
+                  setRecoverVisible(false);
+                  setRecoverNewPass("");
+                  setRecoverNewPin("");
+                  Alert.alert("Success", "Password & PIN updated! You can now sign in.");
+                }}
+              />
+              <View style={{ height: 10 }} />
+              <PrimaryButton
+                title="Send Cloud Reset Email"
+                variant="secondary"
+                onPress={async () => {
+                  const client = getSupabaseClient();
+                  if (!client || !recoverEmail.trim()) {
+                    Alert.alert("Required", "Enter your cloud email address.");
+                    return;
+                  }
+                  const { error } = await client.auth.resetPasswordForEmail(recoverEmail.trim());
+                  Alert.alert(error ? "Error" : "Email Sent", error ? error.message : `Reset link sent to ${recoverEmail.trim()}`);
+                }}
+              />
+              <View style={{ height: 10 }} />
+              <PrimaryButton title="Cancel" variant="ghost" onPress={() => setRecoverVisible(false)} />
+            </View>
+          </View>
+        </Modal>
       </ScrollView>
     </KeyboardAvoidingView>
   );

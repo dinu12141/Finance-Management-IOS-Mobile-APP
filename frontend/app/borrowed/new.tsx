@@ -11,6 +11,9 @@ import { PrimaryButton } from "@/src/components/PrimaryButton";
 import { SegmentedControl } from "@/src/components/SegmentedControl";
 import { LenderSelector } from "@/src/components/LenderSelector";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BrandTopBar, GradientBanner, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 
 export default function AddBorrowed() {
   const theme = useTheme();
@@ -90,47 +93,59 @@ export default function AddBorrowed() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.colors.background }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScreenHeader title={existingRecord ? "Edit Borrowed Money" : "Add Borrowed Money"} />
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 100 }}>
-        {/* Lender Selector */}
-        <LenderSelector
-          lenders={lenders}
-          selectedId={lenderId}
-          onSelect={(id) => setLenderId(id ?? "")}
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 100 }}>
+        <BrandTopBar showBack accentColor="#F97316" />
+        <GradientBanner
+          colors={SCREEN_GRADIENTS.newBorrowed}
+          icon="cash-outline"
+          title={existingRecord ? "Edit Borrowed Money" : "Add Borrowed Money"}
+          subtitle="Record money you've borrowed from a lender"
         />
 
-        <FormField label={`Borrowed Amount (${settings.currency}) *`} value={amount} onChangeText={setAmount} placeholder="e.g. 100000" keyboardType="numeric" testID="borrowed-amount" />
+        {/* Lender Card */}
+        <View style={{ backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 18, padding: 14, marginBottom: 12 }}>
+          <LenderSelector
+            lenders={lenders}
+            selectedId={lenderId}
+            onSelect={(id) => setLenderId(id ?? "")}
+          />
+        </View>
 
-        {!existingRecord && accounts.length > 0 && (
-          <View style={{ marginBottom: 16 }}>
-            <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 13, marginBottom: 8 }}>
-              Deposit Into Account (Optional)
-            </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {accounts.map((acc) => {
-                const sel = receivingAccountId === acc.id;
-                return (
-                  <Pressable
-                    key={acc.id}
-                    onPress={() => setReceivingAccountId(sel ? "" : acc.id)}
-                    style={{
-                      paddingHorizontal: 12,
-                      paddingVertical: 8,
-                      borderRadius: 10,
-                      borderWidth: 1,
-                      backgroundColor: sel ? theme.colors.primary : theme.colors.surface,
-                      borderColor: sel ? theme.colors.primary : theme.colors.border,
-                    }}
-                  >
-                    <Text style={{ color: sel ? "#fff" : theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 12 }}>
-                      {acc.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+        {/* Amount & Deposit Card */}
+        <View style={{ backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 18, padding: 14, marginBottom: 12 }}>
+          <FormField label={`Borrowed Amount (${settings.currency}) *`} value={amount} onChangeText={setAmount} placeholder="e.g. 100000" keyboardType="numeric" testID="borrowed-amount" />
+
+          {!existingRecord && accounts.length > 0 && (
+            <View style={{ marginTop: 4 }}>
+              <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 13, marginBottom: 8 }}>
+                Deposit Into Account (Optional)
+              </Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {accounts.map((acc) => {
+                  const sel = receivingAccountId === acc.id;
+                  return (
+                    <Pressable
+                      key={acc.id}
+                      onPress={() => setReceivingAccountId(sel ? "" : acc.id)}
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                        borderWidth: 1,
+                        backgroundColor: sel ? "#7C3AED" : theme.colors.surface,
+                        borderColor: sel ? "#7C3AED" : theme.colors.border,
+                      }}
+                    >
+                      <Text style={{ color: sel ? "#fff" : theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 12 }}>
+                        {acc.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
-          </View>
-        )}
+          )}
+        </View>
 
         {/* Interest Toggle */}
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16, backgroundColor: theme.colors.surface, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border }}>
@@ -185,7 +200,19 @@ export default function AddBorrowed() {
 
         <FormField label="Agreement / Notes" value={agreementNote} onChangeText={setAgreementNote} placeholder="Describe the agreement" multiline testID="borrowed-note" />
 
-        <PrimaryButton title={existingRecord ? "Save changes" : "Save Borrowed Record"} onPress={handleSave} disabled={saving} testID="save-borrowed" />
+        <Pressable onPress={handleSave} disabled={saving} testID="save-borrowed" style={{ borderRadius: 16, overflow: "hidden", marginTop: 4 }}>
+          <LinearGradient
+            colors={SCREEN_GRADIENTS.newBorrowed}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{ paddingVertical: 15, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
+          >
+            <Ionicons name="save-outline" size={18} color="#FFFFFF" />
+            <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.headingSemi, fontSize: 15 }}>
+              {existingRecord ? "Save Changes" : "Save Borrowed Record"}
+            </Text>
+          </LinearGradient>
+        </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
   );

@@ -7,9 +7,8 @@ import { useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
 import { db } from "@/src/db/store";
 import { Account, AccountTransaction } from "@/src/db/models";
-import { ScreenHeader } from "@/src/components/ScreenHeader";
 import { EmptyState } from "@/src/components/EmptyState";
-import { FAB } from "@/src/components/FAB";
+import { BrandTopBar, GradientBanner, PastelStatCard, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 
 const TYPE_META: Record<Account["accountType"], { label: string; icon: keyof typeof Ionicons.glyphMap; color: string }> = {
   bank: { label: "Bank Account", icon: "business-outline", color: "#3B82F6" },
@@ -33,22 +32,37 @@ export default function AccountsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <ScreenHeader title="Accounts & Ledger" subtitle="Bank, Credit, Debit & Cash" onBack={() => router.back()} />
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 20,
-          paddingTop: 12,
+          paddingTop: insets.top + 12,
           paddingBottom: insets.bottom + 100,
         }}
       >
-        {/* Summary Card */}
-        <View style={[styles.summaryCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-          <Text style={[styles.summaryLabel, { color: theme.colors.textSecondary, fontFamily: theme.fonts.medium }]}>
-            Total Available Balance ({accounts.length} Accounts)
-          </Text>
-          <Text style={[styles.summaryValue, { color: theme.colors.primary, fontFamily: theme.fonts.mono }]}>
-            {currency} {totalBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </Text>
+        <BrandTopBar showBack accentColor="#2563EB" />
+        <GradientBanner
+          colors={SCREEN_GRADIENTS.accounts}
+          icon="business"
+          title="Accounts & Ledger"
+          subtitle="Manage your accounts and view ledger activity"
+        />
+
+        {/* Summary Cards */}
+        <View style={{ flexDirection: "row", gap: 10, marginBottom: 16 }}>
+          <PastelStatCard
+            icon="wallet-outline"
+            iconColor="#7C3AED"
+            iconBg="#EDE9FE"
+            label="Total Available Balance"
+            value={`${currency} ${totalBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+          />
+          <PastelStatCard
+            icon="layers-outline"
+            iconColor="#059669"
+            iconBg="#D1FAE5"
+            label="Accounts"
+            value={`${accounts.length} account${accounts.length === 1 ? "" : "s"}`}
+          />
         </View>
 
         {/* Accounts List */}
@@ -147,9 +161,25 @@ export default function AccountsScreen() {
             </View>
           </View>
         )}
+        <Pressable
+          onPress={() => router.push("/accounts/new")}
+          style={{
+            marginTop: 14,
+            backgroundColor: "#1D4ED8",
+            borderRadius: 16,
+            paddingVertical: 15,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+          }}
+        >
+          <Ionicons name="add" size={20} color="#FFFFFF" />
+          <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.headingSemi, fontSize: 15 }}>
+            Register Account
+          </Text>
+        </Pressable>
       </ScrollView>
-
-      <FAB onPress={() => router.push("/accounts/new")} icon="add" />
     </View>
   );
 }

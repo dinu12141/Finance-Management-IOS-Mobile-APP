@@ -33,7 +33,7 @@ export default function Index() {
     );
   }
 
-  if (usersCount === 0) return <Redirect href="/onboarding" />;
+  if (usersCount === 0) return <Redirect href="/login" />;
   if (!currentUser) return <Redirect href="/login" />;
   if (pinConfigured === false) return <Redirect href={"/set-pin" as any} />;
   if (!unlocked) return <Redirect href="/lock" />;

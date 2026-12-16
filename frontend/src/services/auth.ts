@@ -181,5 +181,14 @@ export const authService = {
 
   async setBiometricPreference(userId: string, enabled: boolean): Promise<void> {
     await storage.secureSet(`auth.user.${userId}.biometricEnabled`, enabled);
+  },
+
+  async resetCredentials(userId: string, newPassword: string, newPin?: string): Promise<void> {
+    const salt = (await storage.secureGet(`auth.user.${userId}.salt`, "")) || generateSalt();
+    await storage.secureSet(`auth.user.${userId}.salt`, salt);
+    await storage.secureSet(`auth.user.${userId}.password`, hashPin(newPassword, salt));
+    if (newPin && newPin.length >= 4) {
+      await storage.secureSet(`auth.user.${userId}.pin`, hashPin(newPin, salt));
+    }
   }
 };

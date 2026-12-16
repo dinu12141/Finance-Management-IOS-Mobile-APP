@@ -6,10 +6,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
 import { summarizeBorrowed, computeBorrowedDashboard } from "@/src/services/borrowedInterest";
-import { KpiCard } from "@/src/components/KpiCard";
 import { Currency } from "@/src/components/Currency";
 import { FAB } from "@/src/components/FAB";
 import { EmptyState } from "@/src/components/EmptyState";
+import { BrandTopBar, PastelStatCard, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
+import { LinearGradient } from "expo-linear-gradient";
 
 type FilterMode = "all" | "active" | "settled" | "overdue" | "interest_free";
 
@@ -87,77 +88,83 @@ export default function BorrowedScreen() {
         contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 120 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
       >
-        {/* Header */}
-        <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <View>
-              <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
-                LendBook
-              </Text>
-              <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 28, marginTop: 2 }}>
-                Borrowed Money
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => router.push({ pathname: "/lender/[id]", params: { id: "new" } })}
-              style={({ pressed }) => ({
-                backgroundColor: theme.colors.danger + "22",
-                padding: 10,
-                borderRadius: 12,
-                transform: [{ scale: pressed ? 0.95 : 1 }],
-              })}
-              testID="add-lender-btn"
-            >
-              <Ionicons name="person-add" size={22} color={theme.colors.danger} />
-            </Pressable>
-          </View>
+        {/* Top Bar */}
+        <View style={{ paddingHorizontal: 20 }}>
+          <BrandTopBar
+            accentColor="#E11D48"
+            rightContent={
+              <>
+                <Pressable
+                  onPress={() => router.push("/(tabs)/due")}
+                  style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: theme.colors.border, alignItems: "center", justifyContent: "center" }}
+                >
+                  <Ionicons name="notifications-outline" size={18} color={theme.colors.textPrimary} />
+                </Pressable>
+                <Pressable
+                  onPress={() => router.push({ pathname: "/lender/[id]", params: { id: "new" } })}
+                  style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: "#FFE4E6", alignItems: "center", justifyContent: "center" }}
+                  testID="add-lender-btn"
+                >
+                  <Ionicons name="person-add-outline" size={18} color="#E11D48" />
+                </Pressable>
+              </>
+            }
+          />
         </View>
 
-        {/* Hero KPI */}
-        <View style={{ paddingHorizontal: 20, marginBottom: 16 }}>
-          <View style={[styles.hero, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-            <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase" }}>
-              Total Money Borrowed
-            </Text>
-            <View style={{ marginTop: 8 }}>
-              <Currency amount={metrics.totalBorrowed} size="xl" color={theme.colors.danger} symbol={settings.currency} />
-            </View>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 16 }}>
-              <View style={{ alignItems: "center" }}>
-                <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.body, fontSize: 10 }}>Active</Text>
-                <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 18, marginTop: 2 }}>
-                  {metrics.activeBorrowedCount}
+        {/* Coral / Crimson Gradient Hero */}
+        <View style={{ paddingHorizontal: 20, marginBottom: 14 }}>
+          <LinearGradient
+            colors={SCREEN_GRADIENTS.borrowed}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{ borderRadius: 22, padding: 18, overflow: "hidden" }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.22)", alignItems: "center", justifyContent: "center" }}>
+                <Ionicons name="cash-outline" size={22} color="#FFFFFF" />
+              </View>
+              <View>
+                <Text style={{ color: "rgba(255,255,255,0.88)", fontFamily: theme.fonts.medium, fontSize: 12.5 }}>
+                  Borrowed Money
                 </Text>
-              </View>
-              <View style={{ alignItems: "center" }}>
-                <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.body, fontSize: 10 }}>Overdue</Text>
-                <Text style={{ color: theme.colors.danger, fontFamily: theme.fonts.heading, fontSize: 18, marginTop: 2 }}>
-                  {metrics.overdueCount}
-                </Text>
-              </View>
-              <View style={{ alignItems: "center" }}>
-                <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.body, fontSize: 10 }}>Int. Paid</Text>
-                <Currency amount={metrics.totalInterestExpense} size="sm" color={theme.colors.warning} symbol={settings.currency} />
-              </View>
-              <View style={{ alignItems: "center" }}>
-                <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.body, fontSize: 10 }}>Settled</Text>
-                <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.heading, fontSize: 18, marginTop: 2 }}>
-                  {metrics.settledCount}
+                <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.heading, fontSize: 24, marginTop: 2 }}>
+                  Total {settings.currency || "Rs"} {metrics.totalBorrowed.toLocaleString()}
                 </Text>
               </View>
             </View>
-          </View>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.2)" }}>
+              <View>
+                <Text style={{ color: "rgba(255,255,255,0.8)", fontFamily: theme.fonts.body, fontSize: 11 }}>Active</Text>
+                <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.heading, fontSize: 16, marginTop: 2 }}>{metrics.activeBorrowedCount}</Text>
+              </View>
+              <View>
+                <Text style={{ color: "rgba(255,255,255,0.8)", fontFamily: theme.fonts.body, fontSize: 11 }}>Overdue</Text>
+                <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.heading, fontSize: 16, marginTop: 2 }}>{metrics.overdueCount}</Text>
+              </View>
+              <View>
+                <Text style={{ color: "rgba(255,255,255,0.8)", fontFamily: theme.fonts.body, fontSize: 11 }}>Interest Paid</Text>
+                <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.heading, fontSize: 16, marginTop: 2 }}>
+                  {settings.currency || "Rs"} {metrics.totalInterestExpense.toLocaleString()}
+                </Text>
+              </View>
+              <View>
+                <Text style={{ color: "rgba(255,255,255,0.8)", fontFamily: theme.fonts.body, fontSize: 11 }}>Settled</Text>
+                <Text style={{ color: "#FFFFFF", fontFamily: theme.fonts.heading, fontSize: 16, marginTop: 2 }}>{metrics.settledCount}</Text>
+              </View>
+            </View>
+          </LinearGradient>
         </View>
 
-        {/* KPI Grid */}
-        <View style={{ paddingHorizontal: 20, gap: 12, marginBottom: 16 }}>
-          <View style={{ flexDirection: "row", gap: 12 }}>
-            <KpiCard label="Pending Interest" amount={metrics.pendingInterestPayable} symbol={settings.currency} accent={theme.colors.warning} testID="bkpi-pending-int" />
-            <KpiCard label="Pending Capital" amount={metrics.pendingCapitalPayable} symbol={settings.currency} testID="bkpi-pending-cap" />
+        {/* 2x2 Pastel KPI Grid */}
+        <View style={{ paddingHorizontal: 20, gap: 10, marginBottom: 14 }}>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <PastelStatCard icon="pricetag-outline" iconColor="#E11D48" iconBg="#FFE4E6" label="Pending Interest" value={`${settings.currency || "Rs"} ${metrics.pendingInterestPayable.toLocaleString()}`} />
+            <PastelStatCard icon="layers-outline" iconColor="#D97706" iconBg="#FEF3C7" label="Pending Capital" value={`${settings.currency || "Rs"} ${metrics.pendingCapitalPayable.toLocaleString()}`} />
           </View>
-          <View style={{ flexDirection: "row", gap: 12 }}>
-            <KpiCard label="Today's Repayment" amount={metrics.todaysRepayment} symbol={settings.currency} accent={theme.colors.danger} testID="bkpi-today" />
-            <KpiCard label="Overdue" amount={metrics.overdueCount} hint="Records past due" symbol="" accent={theme.colors.danger} testID="bkpi-overdue" />
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <PastelStatCard icon="calendar-outline" iconColor="#7C3AED" iconBg="#EDE9FE" label="Today Repayment" value={`${settings.currency || "Rs"} ${metrics.todaysRepayment.toLocaleString()}`} />
+            <PastelStatCard icon="warning-outline" iconColor="#DC2626" iconBg="#FEE2E2" label="Overdue" value={`${metrics.overdueCount}`} valueColor="#DC2626" />
           </View>
         </View>
 

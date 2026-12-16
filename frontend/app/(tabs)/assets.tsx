@@ -12,6 +12,7 @@ import { Currency } from "@/src/components/Currency";
 import { KpiCard } from "@/src/components/KpiCard";
 import { computeNetWorth } from "@/src/services/netWorthService";
 import { AssetType } from "@/src/db/models";
+import { BrandTopBar, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 
 type AssetFilter = "all" | "cash" | "investment" | "property" | "other";
 
@@ -79,7 +80,7 @@ export default function AssetsScreen() {
           testID="net-worth-card"
         >
           <LinearGradient
-            colors={["#0F172A", "#1E293B"]}
+            colors={SCREEN_GRADIENTS.assets}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={{ padding: 22 }}

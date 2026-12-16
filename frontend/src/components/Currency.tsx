@@ -12,10 +12,10 @@ interface Props extends TextProps {
 
 const SIZE_MAP = {
   xs: 12,
-  sm: 14,
-  md: 18,
-  lg: 24,
-  xl: 36,
+  sm: 13.5,
+  md: 15.5,
+  lg: 22,
+  xl: 32,
 };
 
 export function Currency({ amount, size = "md", color, symbol, style, ...rest }: Props) {
@@ -24,13 +24,16 @@ export function Currency({ amount, size = "md", color, symbol, style, ...rest }:
   const sym = symbol ?? "\u20A8";
   return (
     <Text
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.75}
       {...rest}
       style={[
         {
-          fontFamily: theme.fonts.mono,
+          fontFamily: theme.fonts.heading,
           fontSize,
           color: color ?? theme.colors.textPrimary,
-          letterSpacing: -0.5,
+          letterSpacing: -0.3,
         },
         style,
       ]}

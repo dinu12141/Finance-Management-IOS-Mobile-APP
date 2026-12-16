@@ -570,7 +570,7 @@ export default function Lock() {
           </Pressable>
           <Pressable onPress={handleSwitchAccount} style={({ pressed }) => [{ opacity: pressed ? 0.6 : 1 }]}>
             <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.medium, fontSize: 14 }}>
-              Switch Account
+              Sign Out
             </Text>
           </Pressable>
         </View>

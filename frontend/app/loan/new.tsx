@@ -14,6 +14,8 @@ import { PrimaryButton } from "@/src/components/PrimaryButton";
 import { SegmentedControl } from "@/src/components/SegmentedControl";
 import { CustomerSelector } from "@/src/components/CustomerSelector";
 import { buildLoanNumbers } from "@/src/services/agreementDispatch";
+import { BrandTopBar, GradientBanner, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 function uid() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -21,6 +23,7 @@ function uid() {
 
 export default function NewLoan() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ customerId?: string; loanId?: string }>();
   const { loans, customers, accounts, refresh, settings } = useApp();
 
@@ -119,8 +122,14 @@ export default function NewLoan() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <ScreenHeader title={existingLoan ? "Edit loan" : "New loan"} onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 12, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
+        <BrandTopBar showBack accentColor="#0D9488" subtitle="Loans & Customer Finance" />
+        <GradientBanner
+          colors={SCREEN_GRADIENTS.newLoan}
+          icon="document-text-outline"
+          title={existingLoan ? "Edit Loan" : "New Loan"}
+          subtitle="Create a loan, set interest and repayment details."
+        />
         <CustomerSelector
           customers={customers}
           selectedId={customerId}

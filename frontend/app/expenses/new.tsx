@@ -9,6 +9,7 @@ import { useApp } from "@/src/state/AppState";
 import { db } from "@/src/db/store";
 import { ExpensePaymentMethod, TransactionType } from "@/src/db/models";
 import { ScreenHeader } from "@/src/components/ScreenHeader";
+import { BrandTopBar, GradientBanner, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 import { FormField } from "@/src/components/FormField";
 import { PrimaryButton } from "@/src/components/PrimaryButton";
 
@@ -95,15 +96,21 @@ export default function NewExpenseScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <ScreenHeader title="Add Expense" subtitle="Deducts automatically from account" onBack={() => router.back()} />
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 20,
-          paddingTop: 12,
+          paddingTop: insets.top + 12,
           paddingBottom: insets.bottom + 40,
         }}
         keyboardShouldPersistTaps="handled"
       >
+        <BrandTopBar showBack accentColor="#F59E0B" />
+        <GradientBanner
+          colors={SCREEN_GRADIENTS.expenses}
+          icon="wallet-outline"
+          title="Add Expense"
+          subtitle="Deducts automatically from account."
+        />
         {/* Payment Type (Debit Card / Credit Card / Cash / Bank / Online) */}
         <Text style={[styles.label, { color: theme.colors.textSecondary, fontFamily: theme.fonts.medium }]}>
           Payment Type *

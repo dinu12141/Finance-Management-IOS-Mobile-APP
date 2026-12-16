@@ -3,7 +3,7 @@ import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle } from "react-nativ
 import { View, Text } from "react-native";
 import { useTheme } from "@/src/theme";
 
-export function ProfitChart({ data, height = 110 }: { data: number[]; height?: number }) {
+export function ProfitChart({ data, labels, height = 110 }: { data: number[]; labels?: string[]; height?: number }) {
   const theme = useTheme();
   const width = 320;
   const pad = 12;
@@ -11,14 +11,15 @@ export function ProfitChart({ data, height = 110 }: { data: number[]; height?: n
   const isAllZero = data.length === 0 || data.every((v) => v === 0);
 
   const monthLabels = React.useMemo(() => {
-    const labels: string[] = [];
+    if (labels && labels.length === data.length) return labels;
+    const out: string[] = [];
     const now = new Date();
     for (let i = Math.max(0, data.length - 1); i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      labels.push(d.toLocaleDateString(undefined, { month: "short" }));
+      out.push(d.toLocaleDateString(undefined, { month: "short" }));
     }
-    return labels;
-  }, [data.length]);
+    return out;
+  }, [data.length, labels]);
 
   if (isAllZero) {
     return (

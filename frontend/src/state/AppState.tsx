@@ -20,6 +20,8 @@ import {
 import { rescheduleAll } from "@/src/services/notifications";
 import { checkAndRunAutoBackup } from "@/src/utils/backup";
 import { authService, UserProfile } from "@/src/services/auth";
+import { getSupabaseClient } from "@/src/lib/supabase";
+import { pullFromSupabase } from "@/src/services/cloudSync";
 
 type Ctx = {
   ready: boolean;
@@ -131,6 +133,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await authService.logout();
+    getSupabaseClient()?.auth.signOut().catch(() => {});
     db.setOwnerId(null);
     setCurrentUser(null);
     setUnlocked(false);
@@ -198,6 +201,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             await db.saveSettings(s);
           }
           await refresh();
+          pullFromSupabase()
+            .then((res) => {
+              if (res.ok) refresh();
+            })
+            .catch(() => {});
         } else {
           await authService.logout();
           db.setOwnerId(null);
@@ -214,6 +222,35 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       checkAndRunAutoBackup().catch(() => {});
     })();
   }, [refresh]);
+
+  // Realtime sync with Supabase Cloud so Web System changes appear immediately on Mobile
+  useEffect(() => {
+    if (!currentUser) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleSync = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        pullFromSupabase()
+          .then((res) => {
+            if (res.ok) refresh();
+          })
+          .catch(() => {});
+      }, 600);
+    };
+
+    const channel = client
+      .channel("lendbook-mobile-sync")
+      .on("postgres_changes", { event: "*", schema: "public" }, scheduleSync)
+      .subscribe();
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      client.removeChannel(channel);
+    };
+  }, [currentUser, refresh]);
 
   // Auto-lock immediately when app goes to background
   useEffect(() => {

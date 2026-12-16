@@ -7,6 +7,7 @@ import { useApp } from "@/src/state/AppState";
 import { db } from "@/src/db/store";
 import { AccountType } from "@/src/db/models";
 import { ScreenHeader } from "@/src/components/ScreenHeader";
+import { BrandTopBar, GradientBanner, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 import { FormField } from "@/src/components/FormField";
 import { PrimaryButton } from "@/src/components/PrimaryButton";
 
@@ -70,15 +71,21 @@ export default function NewAccountScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <ScreenHeader title="Register Account" subtitle="Set opening balance & type" onBack={() => router.back()} />
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 20,
-          paddingTop: 12,
+          paddingTop: insets.top + 12,
           paddingBottom: insets.bottom + 40,
         }}
         keyboardShouldPersistTaps="handled"
       >
+        <BrandTopBar showBack accentColor="#2563EB" />
+        <GradientBanner
+          colors={SCREEN_GRADIENTS.accounts}
+          icon="card-outline"
+          title="Register Account"
+          subtitle="Add a bank, card or cash account to LendBook and start tracking your money."
+        />
         <Text style={[styles.label, { color: theme.colors.textSecondary, fontFamily: theme.fonts.medium }]}>
           Account Type *
         </Text>

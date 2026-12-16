@@ -2,6 +2,7 @@ import { Linking, Platform, Alert } from "react-native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Customer, Loan, Payment } from "@/src/db/models";
+import { buildMobilePdfBase64, sendWhatsAppPdfDirect } from "./whatsappService";
 
 export function buildLoanNumbers(existingCount: number) {
   const year = new Date().getFullYear();
@@ -129,9 +130,28 @@ export async function dispatchAgreementOneClick(params: {
       Alert.alert("No WhatsApp Number", "Customer does not have a phone/WhatsApp number registered.");
       return false;
     }
-    const url = `https://wa.me/${rawNum}?text=${encodeURIComponent(message)}`;
-    await Linking.openURL(url);
-    return true;
+    const pdfBase64 = await buildMobilePdfBase64({
+      title: "Loan Agreement",
+      subtitle: `Official Agreement • ${agrNo}`,
+      refNo: `${loanNo} / ${agrNo}`,
+      rows: [
+        ["Customer Name", customer.name],
+        ["Phone / WhatsApp", customer.whatsappNumber || customer.phone || "-"],
+        ["NIC / ID", customer.nic || "-"],
+        ["Loan Number", loanNo],
+        ["Agreement No", agrNo],
+        ["Principal Amount", `${currency} ${loan.principal.toLocaleString()}`],
+        ["Interest Rate", `${loan.interestRate}% (${loan.interestType})`],
+        ["Start Date", new Date(loan.startDate).toLocaleDateString()],
+      ],
+    });
+    const res = await sendWhatsAppPdfDirect({
+      phone: customer.whatsappNumber || customer.phone || "",
+      fileName: `Loan_Agreement_${agrNo}.pdf`,
+      caption: `Dear ${customer.name},\n\nPlease find attached your official *Loan Agreement (${agrNo})* for Loan *${loanNo}* (${currency} ${loan.principal.toLocaleString()} @ ${loan.interestRate}% ${loan.interestType}).\n\nThank you — LendBook`,
+      pdfBase64,
+    });
+    return res.ok;
   } else {
     if (!customer.email) {
       Alert.alert("No Email", "Customer does not have an email address registered.");

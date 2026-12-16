@@ -1,6 +1,20 @@
 import { getSupabaseClient, isSupabaseConfigured } from "@/src/lib/supabase";
 import { db } from "@/src/db/store";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(val?: string | null): boolean {
+  return !!val && UUID_RE.test(val);
+}
+
+export function generateUuid(): string {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 export async function testSupabaseConnection(): Promise<{ ok: boolean; message: string }> {
   if (!isSupabaseConfigured()) {
     return { ok: false, message: "Supabase URL or Key not configured in .env" };
@@ -19,6 +33,27 @@ export async function testSupabaseConnection(): Promise<{ ok: boolean; message: 
       ? `Connected as ${sessionData.session.user.email}`
       : "Connected to Supabase Cloud (Sign in to sync user data)",
   };
+}
+
+export async function pushSingleToCloud(
+  table: "customers" | "loans" | "accounts" | "expenses" | "lenders" | "borrowed_money" | "assets",
+  payload: Record<string, any>
+): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    if (!client) return;
+    const { data: userRes } = await client.auth.getUser();
+    if (!userRes.user) return;
+    const row: Record<string, any> = { ...payload, owner_id: userRes.user.id };
+    if (row.id && isUuid(row.id)) {
+      await client.from(table).upsert(row, { onConflict: "id" });
+    } else {
+      delete row.id;
+      await client.from(table).insert(row);
+    }
+  } catch {
+    // Non-blocking background sync
+  }
 }
 
 export async function pullFromSupabase(email?: string, password?: string): Promise<{ ok: boolean; count: number; message: string }> {
@@ -48,120 +83,136 @@ export async function pullFromSupabase(email?: string, password?: string): Promi
   let count = 0;
 
   for (const a of accRes.data || []) {
-    await db.saveAccount({
-      id: a.id,
-      name: a.name,
-      accountType: a.account_type,
-      bankName: a.bank_name || undefined,
-      accountNumberLast4: a.account_number_last4 || undefined,
-      openingBalance: Number(a.opening_balance || 0),
-      currentBalance: Number(a.current_balance || 0),
-      creditLimit: a.credit_limit ? Number(a.credit_limit) : undefined,
-      currencyCode: a.currency_code || "LKR",
-      isActive: a.is_active ?? true,
-      notes: a.notes || undefined,
-      createdAt: a.created_at,
-    });
+    await db.saveAccount(
+      {
+        id: a.id,
+        name: a.name,
+        accountType: a.account_type,
+        bankName: a.bank_name || undefined,
+        accountNumberLast4: a.account_number_last4 || undefined,
+        openingBalance: Number(a.opening_balance || 0),
+        currentBalance: Number(a.current_balance || 0),
+        creditLimit: a.credit_limit ? Number(a.credit_limit) : undefined,
+        currencyCode: a.currency_code || "LKR",
+        isActive: a.is_active ?? true,
+        notes: a.notes || undefined,
+        createdAt: a.created_at,
+      },
+      { skipCloud: true }
+    );
     count++;
   }
 
   for (const c of cusRes.data || []) {
-    await db.saveCustomer({
-      id: c.id,
-      customerCode: c.customer_code,
-      name: c.full_name,
-      email: c.email || undefined,
-      phone: c.phone || "",
-      whatsappNumber: c.whatsapp_number || undefined,
-      nic: c.nic_number || undefined,
-      address: c.address || undefined,
-      status: c.status || "active",
-      riskLevel: c.risk_level || "low",
-      notes: c.notes || undefined,
-      createdAt: c.created_at,
-    });
+    await db.saveCustomer(
+      {
+        id: c.id,
+        customerCode: c.customer_code,
+        name: c.full_name,
+        email: c.email || undefined,
+        phone: c.phone || "",
+        whatsappNumber: c.whatsapp_number || undefined,
+        nic: c.nic_number || undefined,
+        address: c.address || undefined,
+        status: c.status || "active",
+        riskLevel: c.risk_level || "low",
+        notes: c.notes || undefined,
+        createdAt: c.created_at,
+      },
+      { skipCloud: true }
+    );
     count++;
   }
 
   for (const l of lnRes.data || []) {
-    await db.saveLoan({
-      id: l.id,
-      customerId: l.customer_id,
-      disbursementAccountId: l.disbursement_account_id || undefined,
-      loanNo: l.loan_no,
-      agreementNo: l.agreement_no,
-      invoiceNo: l.invoice_no,
-      principal: Number(l.principal || 0),
-      interestRate: Number(l.interest_rate || 0),
-      interestType: l.interest_type || "monthly",
-      customDays: l.custom_days || undefined,
-      repaymentMethod: l.repayment_method || "interest_only",
-      startDate: l.start_date || l.created_at,
-      status: l.status || "active",
-      settledAt: l.settled_at || undefined,
-      createdAt: l.created_at,
-    });
+    await db.saveLoan(
+      {
+        id: l.id,
+        customerId: l.customer_id,
+        disbursementAccountId: l.disbursement_account_id || undefined,
+        loanNo: l.loan_no,
+        agreementNo: l.agreement_no,
+        invoiceNo: l.invoice_no,
+        principal: Number(l.principal || 0),
+        interestRate: Number(l.interest_rate || 0),
+        interestType: l.interest_type || "monthly",
+        customDays: l.custom_days || undefined,
+        repaymentMethod: l.repayment_method || "interest_only",
+        startDate: l.start_date || l.created_at,
+        status: l.status || "active",
+        settledAt: l.settled_at || undefined,
+        createdAt: l.created_at,
+      },
+      { skipCloud: true }
+    );
     count++;
   }
 
   for (const ln of lndRes.data || []) {
-    await db.saveLender({
-      id: ln.id,
-      name: ln.name,
-      phone: ln.phone || "",
-      nic: ln.nic_or_reg || undefined,
-      address: ln.address || undefined,
-      notes: ln.bank_details || ln.notes || undefined,
-      relationshipType: ln.relationship_type || "bank",
-      riskLevel: "low",
-      status: ln.status || "active",
-      createdAt: ln.created_at,
-    });
+    await db.saveLender(
+      {
+        id: ln.id,
+        name: ln.name,
+        phone: ln.phone || "",
+        nic: ln.nic_or_reg || undefined,
+        address: ln.address || undefined,
+        notes: ln.bank_details || ln.notes || undefined,
+        relationshipType: ln.relationship_type || "bank",
+        riskLevel: "low",
+        status: ln.status || "active",
+        createdAt: ln.created_at,
+      },
+      { skipCloud: true }
+    );
     count++;
   }
 
   for (const b of brwRes.data || []) {
-    await db.saveBorrowed({
-      id: b.id,
-      lenderId: b.lender_id,
-      amount: Number(b.amount || 0),
-      startDate: b.start_date || b.created_at,
-      interestEnabled: b.interest_enabled ?? true,
-      interestRate: Number(b.interest_rate || 0),
-      interestType: b.interest_type || "monthly",
-      customDays: b.custom_days || undefined,
-      repaymentMethod: b.repayment_method || "interest_only",
-      status: b.status || "active",
-      createdAt: b.created_at,
-    });
+    await db.saveBorrowed(
+      {
+        id: b.id,
+        lenderId: b.lender_id,
+        amount: Number(b.amount || 0),
+        startDate: b.start_date || b.created_at,
+        interestEnabled: b.interest_enabled ?? true,
+        interestRate: Number(b.interest_rate || 0),
+        interestType: b.interest_type || "monthly",
+        customDays: b.custom_days || undefined,
+        repaymentMethod: b.repayment_method || "interest_only",
+        status: b.status || "active",
+        createdAt: b.created_at,
+      },
+      { skipCloud: true }
+    );
     count++;
   }
 
   for (const ast of astRes.data || []) {
-    await db.saveAsset({
-      id: ast.id,
-      name: ast.name,
-      type: ast.asset_type || "property",
-      purchaseValue: Number(ast.purchase_value || 0),
-      currentValue: Number(ast.current_value || 0),
-      purchaseDate: ast.purchase_date || ast.created_at,
-      location: ast.location || undefined,
-      ownershipStatus: ast.ownership_status || "owned",
-      customFields: ast.custom_fields || undefined,
-      notes: ast.notes || undefined,
-      valueUpdatedDate: ast.updated_at || ast.created_at,
-      valueHistory: [],
-      createdAt: ast.created_at,
-    });
+    await db.saveAsset(
+      {
+        id: ast.id,
+        name: ast.name,
+        type: ast.asset_type || "property",
+        purchaseValue: Number(ast.purchase_value || 0),
+        currentValue: Number(ast.current_value || 0),
+        purchaseDate: ast.purchase_date || ast.created_at,
+        location: ast.location || undefined,
+        ownershipStatus: ast.ownership_status || "owned",
+        customFields: ast.custom_fields || undefined,
+        notes: ast.notes || undefined,
+        valueUpdatedDate: ast.updated_at || ast.created_at,
+        valueHistory: [],
+        createdAt: ast.created_at,
+      },
+      { skipCloud: true }
+    );
     count++;
   }
 
-  // Expenses are pulled directly if needed
   const existingExps = await db.listExpenses();
   const existingIds = new Set(existingExps.map((e) => e.id));
   for (const ex of expRes.data || []) {
     if (!existingIds.has(ex.id)) {
-      // Save without double-deducting since account balance was already pulled
       await db.saveExpenseOnly({
         id: ex.id,
         accountId: ex.account_id,
@@ -177,7 +228,7 @@ export async function pullFromSupabase(email?: string, password?: string): Promi
     }
   }
 
-  return { ok: true, count, message: `Pulled ${count} records from Supabase Cloud!` };
+  return { ok: true, count, message: `Synced ${count} records from Supabase Cloud!` };
 }
 
 export async function syncLocalToSupabase(email?: string, password?: string): Promise<{ ok: boolean; syncedCount: number; message: string }> {
@@ -186,10 +237,7 @@ export async function syncLocalToSupabase(email?: string, password?: string): Pr
 
   if (email && password) {
     const { error: signInErr } = await client.auth.signInWithPassword({ email: email.trim(), password });
-    if (signInErr) {
-      const { error: signUpErr } = await client.auth.signUp({ email: email.trim(), password });
-      if (signUpErr) return { ok: false, syncedCount: 0, message: signUpErr.message };
-    }
+    if (signInErr) return { ok: false, syncedCount: 0, message: signInErr.message };
   }
 
   const { data: userRes } = await client.auth.getUser();
@@ -207,6 +255,7 @@ export async function syncLocalToSupabase(email?: string, password?: string): Pr
 
   if (accounts.length > 0) {
     const rows = accounts.map((a) => ({
+      ...(isUuid(a.id) ? { id: a.id } : {}),
       owner_id: uid,
       name: a.name,
       account_type: a.accountType,
@@ -218,12 +267,13 @@ export async function syncLocalToSupabase(email?: string, password?: string): Pr
       currency_code: a.currencyCode,
       notes: a.notes || null,
     }));
-    const { error } = await client.from("accounts").insert(rows);
+    const { error } = await client.from("accounts").upsert(rows, { onConflict: "id" });
     if (!error) syncedCount += rows.length;
   }
 
   if (customers.length > 0) {
     const rows = customers.map((c) => ({
+      ...(isUuid(c.id) ? { id: c.id } : {}),
       owner_id: uid,
       customer_code: c.customerCode || `CUS-${c.id.slice(-4)}`,
       full_name: c.name,
@@ -243,6 +293,7 @@ export async function syncLocalToSupabase(email?: string, password?: string): Pr
 
   if (assets.length > 0) {
     const rows = assets.map((a) => ({
+      ...(isUuid(a.id) ? { id: a.id } : {}),
       owner_id: uid,
       name: a.name,
       asset_type: a.type,
@@ -254,7 +305,7 @@ export async function syncLocalToSupabase(email?: string, password?: string): Pr
       custom_fields: a.customFields || {},
       notes: a.notes || null,
     }));
-    const { error } = await client.from("assets").insert(rows);
+    const { error } = await client.from("assets").upsert(rows, { onConflict: "id" });
     if (!error) syncedCount += rows.length;
   }
 

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useTheme } from "@/src/theme";
+import { BrandTopBar, GradientBanner, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 import { useApp } from "@/src/state/AppState";
 import { computeDueList } from "@/src/services/reports";
 import { CustomerRow } from "@/src/components/CustomerRow";
@@ -31,11 +32,15 @@ export default function Due() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 12 }}>
-        <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 24 }}>
-          Collections
-        </Text>
-        <View style={styles.tabs}>
+      <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 10 }}>
+        <BrandTopBar accentColor="#0D9488" />
+        <GradientBanner
+          colors={SCREEN_GRADIENTS.due}
+          icon="calendar-outline"
+          title="Collections"
+          subtitle="Track and collect loan repayments"
+        />
+        <View style={[styles.tabs, { marginTop: 0 }]}>
           {(
             [
               { v: "due_today", l: `Due Today · ${counts.due_today}` },

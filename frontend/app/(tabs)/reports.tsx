@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
 import { KpiCard } from "@/src/components/KpiCard";
@@ -15,6 +17,7 @@ import {
   generatePersonWiseReport,
 } from "@/src/services/advancedReportService";
 import { exportService } from "@/src/services/exportService";
+import { BrandTopBar, GradientBanner, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 
 type ReportType = "profit" | "cashflow" | "receivables" | "payables" | "persons";
 type RangeType = "today" | "this_week" | "this_month" | "last_month" | "custom";
@@ -266,13 +269,31 @@ export default function Reports() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: insets.top + 12, paddingBottom: 140 }}>
-        {/* Header */}
-        <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
-          LendBook
-        </Text>
-        <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 28, marginBottom: 12, marginTop: 2 }}>
-          Reports Center
-        </Text>
+        <BrandTopBar
+          accentColor="#7C3AED"
+          rightContent={
+            <>
+              <Pressable
+                onPress={() => router.push("/(tabs)/due")}
+                style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: theme.colors.border, alignItems: "center", justifyContent: "center" }}
+              >
+                <Ionicons name="notifications-outline" size={18} color={theme.colors.textPrimary} />
+              </Pressable>
+              <Pressable
+                onPress={() => router.push("/(tabs)/settings")}
+                style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: theme.colors.border, alignItems: "center", justifyContent: "center" }}
+              >
+                <Ionicons name="person-outline" size={18} color={theme.colors.textPrimary} />
+              </Pressable>
+            </>
+          }
+        />
+        <GradientBanner
+          colors={SCREEN_GRADIENTS.reports}
+          icon="stats-chart"
+          title="Reports Center"
+          subtitle="Business performance, cash flow and lending reports in one place."
+        />
 
         {/* Tab selection */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
@@ -344,56 +365,72 @@ export default function Reports() {
         {/* 1. PROFIT & LOSS */}
         {activeTab === "profit" && (
           <View style={{ gap: 12, marginTop: 12 }}>
-            <View style={[styles.netCard, { backgroundColor: expenseStats.netAfterExpenses >= 0 ? "#10B98115" : "#EF444415", borderColor: expenseStats.netAfterExpenses >= 0 ? "#10B981" : "#EF4444" }]}>
-              <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase" }}>
-                NET PROFIT / LOSS (AFTER EXPENSES)
-              </Text>
-              <Currency
-                amount={expenseStats.netAfterExpenses}
-                symbol={settings.currency}
-                color={expenseStats.netAfterExpenses >= 0 ? "#10B981" : "#EF4444"}
-                style={{ fontSize: 28, fontFamily: theme.fonts.heading, marginTop: 6 }}
-              />
-            </View>
-
-            <View style={{ flexDirection: "row", gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <KpiCard label="Period Expenses" amount={expenseStats.total} accent={theme.colors.danger} />
+            <View
+              style={[
+                styles.netCard,
+                {
+                  backgroundColor: expenseStats.netAfterExpenses >= 0 ? "#E6F6EF" : "#FEE2E2",
+                  borderColor: expenseStats.netAfterExpenses >= 0 ? "#A7F3D0" : "#FECACA",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 14,
+                },
+              ]}
+            >
+              <View
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 14,
+                  backgroundColor: expenseStats.netAfterExpenses >= 0 ? "#C7EFE0" : "#FECACA",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Ionicons name="bar-chart-outline" size={24} color={expenseStats.netAfterExpenses >= 0 ? "#067A52" : "#DC2626"} />
               </View>
-              <View style={{ flex: 1 }}>
-                <KpiCard label="Debit / Credit Exp" amount={expenseStats.debit} accent="#F59E0B" />
-              </View>
-            </View>
-
-            <View style={{ flexDirection: "row", gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <KpiCard label="Interest Collected" amount={profitData.totalCollectedInterest} accent="#10B981" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <KpiCard label="Interest Paid" amount={profitData.borrowedInterestPaid} accent={theme.colors.danger} />
-              </View>
-            </View>
-
-            <View style={{ flexDirection: "row", gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <KpiCard label="Accrued Income" amount={profitData.expectedInterestIncome} accent={theme.colors.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <KpiCard label="Accrued Payable" amount={profitData.borrowedInterestPayable} accent="#F59E0B" />
-              </View>
-            </View>
-
-            <View style={{ flexDirection: "row", gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <KpiCard label="Overdue Amount" amount={profitData.overdueAmount} accent="#EF4444" />
-              </View>
-              <View style={[styles.efficiencyCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-                <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 11, textTransform: "uppercase" }}>
-                  Efficiency
+              <View>
+                <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
+                  Net Profit / Loss
                 </Text>
-                <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 20, marginTop: 4 }}>
-                  {profitData.collectionEfficiency.toFixed(1)}%
-                </Text>
+                <Currency
+                  amount={expenseStats.netAfterExpenses}
+                  symbol={settings.currency}
+                  color={expenseStats.netAfterExpenses >= 0 ? "#067A52" : "#DC2626"}
+                  style={{ fontSize: 26, fontFamily: theme.fonts.heading, marginTop: 2 }}
+                />
+              </View>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <KpiCard label="Period Expenses" amount={expenseStats.total} icon="layers-outline" symbol={settings.currency} accent={theme.colors.textPrimary} />
+              <KpiCard label="Debit / Credit Exp." amount={expenseStats.debit} icon="swap-horizontal-outline" symbol={settings.currency} accent={theme.colors.textPrimary} />
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <KpiCard label="Interest Collected" amount={profitData.totalCollectedInterest} icon="cash-outline" symbol={settings.currency} accent={theme.colors.textPrimary} />
+              <KpiCard label="Interest Paid" amount={profitData.borrowedInterestPaid} icon="wallet-outline" symbol={settings.currency} accent={theme.colors.textPrimary} />
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <KpiCard label="Accrued Income" amount={profitData.expectedInterestIncome} icon="trending-up-outline" symbol={settings.currency} accent={theme.colors.textPrimary} />
+              <KpiCard label="Accrued Payable" amount={profitData.borrowedInterestPayable} icon="trending-down-outline" symbol={settings.currency} accent={theme.colors.textPrimary} />
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <KpiCard label="Overdue Amount" amount={profitData.overdueAmount} icon="warning-outline" symbol={settings.currency} accent={theme.colors.danger} />
+              <View style={[styles.efficiencyCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, flexDirection: "row", alignItems: "center", gap: 10 }]}>
+                <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.colors.mintSoft, alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name="speedometer-outline" size={18} color={theme.colors.primary} />
+                </View>
+                <View>
+                  <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.medium, fontSize: 11.5 }}>
+                    Efficiency
+                  </Text>
+                  <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 19, marginTop: 2 }}>
+                    {profitData.collectionEfficiency > 0 ? `${profitData.collectionEfficiency.toFixed(1)}%` : "—"}
+                  </Text>
+                </View>
               </View>
             </View>
           </View>
@@ -563,7 +600,7 @@ export default function Reports() {
         {/* Action Buttons */}
         <View style={{ marginTop: 24, gap: 12 }}>
           <PrimaryButton title="Export PDF Report" icon="document-text" onPress={handleExportPDF} testID="export-pdf" />
-          <PrimaryButton title="Export Excel / CSV Summary" icon="download" onPress={handleExportCSV} variant="secondary" testID="export-csv" />
+          <PrimaryButton title="Export Excel (.xlsx)" icon="download" onPress={handleExportCSV} variant="secondary" testID="export-csv" />
         </View>
       </ScrollView>
     </View>

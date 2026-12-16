@@ -1,8 +1,10 @@
+import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import { storage } from "@/src/utils/storage";
 import { db } from "@/src/db/store";
 
 export async function checkAndRunAutoBackup() {
+  if (Platform.OS === "web") return;
   try {
     const activeOwnerId = db.getOwnerId();
     if (!activeOwnerId) {

@@ -11,6 +11,7 @@ import { Avatar } from "@/src/components/Avatar";
 import { Currency } from "@/src/components/Currency";
 import { KpiCard } from "@/src/components/KpiCard";
 import { summarizeFamilyMoney, computeFamilyDashboard } from "@/src/services/familyMoneyService";
+import { BrandTopBar, GradientBanner, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 
 type Filter = "all" | "active" | "cleared" | "long_term" | "written_off";
 
@@ -65,24 +66,29 @@ export default function FamilyScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: insets.top + 12, paddingBottom: 140 }}>
-        {/* Header */}
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-          <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 24 }}>
-            Family Money
-          </Text>
-          <Pressable
-            onPress={() => router.push({ pathname: "/family/[id]", params: { id: "new_member" } })}
-            style={({ pressed }) => ({
-              backgroundColor: "#EC489915",
-              padding: 10,
-              borderRadius: 12,
-              opacity: pressed ? 0.8 : 1,
-            })}
-            testID="add-family-member-btn"
-          >
-            <Ionicons name="person-add" size={20} color="#EC4899" />
-          </Pressable>
-        </View>
+        <BrandTopBar
+          accentColor="#DB2777"
+          rightContent={
+            <Pressable
+              onPress={() => router.push({ pathname: "/family/[id]", params: { id: "new_member" } })}
+              style={({ pressed }) => ({
+                backgroundColor: "#FCE7F3",
+                padding: 9,
+                borderRadius: 11,
+                opacity: pressed ? 0.8 : 1,
+              })}
+              testID="add-family-member-btn"
+            >
+              <Ionicons name="person-add-outline" size={18} color="#DB2777" />
+            </Pressable>
+          }
+        />
+        <GradientBanner
+          colors={SCREEN_GRADIENTS.family}
+          icon="people"
+          title="Family Money"
+          subtitle="Money given, gifts and support within your family"
+        />
 
         {/* Dashboard Cards */}
         <View style={{ flexDirection: "row", gap: 12, marginBottom: 16 }}>

@@ -74,7 +74,7 @@ export default function Login() {
         router.replace("/(tabs)");
       } else {
         // Authenticating via Cloud Email & Password (single unified Supabase account)
-        const targetEmail = (selectedUser ? selectedUser.email : email).trim();
+        const targetEmail = (email || selectedUser?.email || "").trim();
         if (!targetEmail) {
           Alert.alert("Required", "Please enter your Cloud Email.");
           setLoading(false);
@@ -108,6 +108,10 @@ export default function Login() {
             await authService.resetCredentials(localUser.id, password);
             await authService.startSession(localUser.id);
           }
+          // Keep only the active single Cloud account locally (remove stale test profiles)
+          await authService.saveUsers([localUser]);
+          setUsers([localUser]);
+          setSelectedUser(localUser);
 
           db.setOwnerId(localUser.id);
           setCurrentUser(localUser);
@@ -156,7 +160,7 @@ export default function Login() {
             Welcome to{"\n"}LendBook,
           </Text>
           <Text style={{ color: "rgba(255,255,255,0.88)", fontFamily: theme.fonts.body, fontSize: 13.5, marginTop: 6 }}>
-            local-first finance vault.
+            cloud-synced finance vault.
           </Text>
           <View style={{ flexDirection: "row", gap: 8, marginTop: 14 }}>
             {[
@@ -250,19 +254,17 @@ export default function Login() {
               </Pressable>
             </View>
           ) : (
-            // Full email & password login (fallback or new profile)
+            // Full Cloud email & password login (always editable)
             <View style={{ gap: 14 }}>
-              {(!selectedUser || users.length === 0) && (
-                <FormField
-                  label="Email or Phone Number"
-                  placeholder="e.g. anil@example.com"
-                  value={email}
-                  onChangeText={setEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  testID="login-email"
-                />
-              )}
+              <FormField
+                label="Cloud Email"
+                placeholder="e.g. admin@lendbook.lk"
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                testID="login-email"
+              />
 
               <FormField
                 label="Password"

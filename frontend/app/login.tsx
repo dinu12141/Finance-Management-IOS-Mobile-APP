@@ -21,9 +21,6 @@ export default function Login() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
-  const [canSignUp, setCanSignUp] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [pin, setPin] = useState("");
@@ -43,12 +40,6 @@ export default function Login() {
       if (list.length > 0) {
         const target = list.find((u) => u.id === selectUserId) || list[0];
         setSelectedUser(target);
-      }
-      const supa = getSupabaseClient();
-      if (supa) {
-        const { data: allowed } = await supa.rpc("can_create_cloud_account");
-        setCanSignUp(allowed === true);
-        if (allowed !== true) setAuthMode("signin");
       }
     })();
   }, [selectUserId]);
@@ -93,43 +84,19 @@ export default function Login() {
 
         const supa = getSupabaseClient();
         if (supa) {
-          let supaUser: any = null;
-          if (authMode === "signup") {
-            const { data: allowed } = await supa.rpc("can_create_cloud_account");
-            if (allowed !== true) {
-              setCanSignUp(false);
-              setAuthMode("signin");
-              throw new Error("An account already exists. Delete it from the database to create a new one.");
-            }
-            const { data: signUpData, error: signUpErr } = await supa.auth.signUp({
-              email: targetEmail,
-              password,
-              options: { data: { full_name: fullName.trim() || "LendBook User" } },
-            });
-            if (signUpErr) throw new Error(signUpErr.message);
-            setCanSignUp(false);
-            if (!signUpData.session) {
-              Alert.alert("Account Created", "Please verify your email, then sign in with your password.");
-              setAuthMode("signin");
-              setLoading(false);
-              return;
-            }
-            supaUser = signUpData.user;
-          } else {
-            const { data: supaAuth, error: supaErr } = await supa.auth.signInWithPassword({
-              email: targetEmail,
-              password,
-            });
-            if (supaErr || !supaAuth.user) {
-              throw new Error(supaErr?.message || "Invalid Supabase Cloud credentials.");
-            }
-            supaUser = supaAuth.user;
+          const { data: supaAuth, error: supaErr } = await supa.auth.signInWithPassword({
+            email: targetEmail,
+            password,
+          });
+          if (supaErr || !supaAuth.user) {
+            throw new Error(supaErr?.message || "Invalid LendBook System credentials.");
           }
+          const supaUser = supaAuth.user;
 
           let localUser = users.find((u) => u.email.toLowerCase() === targetEmail.toLowerCase()) || null;
           if (!localUser) {
             localUser = await authService.registerUser(
-              fullName.trim() || (supaUser?.user_metadata?.full_name as string) || "LendBook User",
+              (supaUser?.user_metadata?.full_name as string) || "LendBook Admin",
               targetEmail,
               password,
               "1234"
@@ -190,7 +157,7 @@ export default function Login() {
             Welcome to{"\n"}LendBook,
           </Text>
           <Text style={{ color: "rgba(255,255,255,0.88)", fontFamily: theme.fonts.body, fontSize: 13.5, marginTop: 6 }}>
-            cloud-synced finance vault.
+            Sign in with your LendBook System account.
           </Text>
           <View style={{ flexDirection: "row", gap: 8, marginTop: 14 }}>
             {[
@@ -238,19 +205,10 @@ export default function Login() {
               </Pressable>
             </View>
           ) : (
-            // Full Cloud email & password login / signup
+            // Unified System Cloud email & password login
             <View style={{ gap: 14 }}>
-              {authMode === "signup" && (
-                <FormField
-                  label="Full Name"
-                  placeholder="e.g. Kasun Perera"
-                  value={fullName}
-                  onChangeText={setFullName}
-                  testID="login-fullname"
-                />
-              )}
               <FormField
-                label="Cloud Email"
+                label="System Email"
                 placeholder="e.g. admin@lendbook.lk"
                 value={email}
                 onChangeText={setEmail}
@@ -278,24 +236,12 @@ export default function Login() {
               />
 
               <PrimaryButton
-                title={loading ? "Please wait..." : authMode === "signup" ? "Create Cloud Account" : "Sign In"}
-                icon={authMode === "signup" ? "person-add-outline" : "lock-open"}
+                title={loading ? "Signing in..." : "Sign In"}
+                icon="lock-open"
                 onPress={handleLogin}
                 disabled={loading}
                 testID="login-submit"
               />
-
-              {canSignUp && (
-                <Pressable
-                  onPress={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}
-                  style={{ marginTop: 4, alignItems: "center" }}
-                  testID="toggle-auth-mode"
-                >
-                  <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13.5 }}>
-                    {authMode === "signin" ? "New user? Create Cloud Account" : "Already have an account? Sign In"}
-                  </Text>
-                </Pressable>
-              )}
 
               {selectedUser && (
                 <Pressable onPress={() => setUsePassword(false)} style={{ marginTop: 8, alignItems: "center" }}>

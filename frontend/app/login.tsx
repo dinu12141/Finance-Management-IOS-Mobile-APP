@@ -24,7 +24,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [pin, setPin] = useState("");
-  const [usePassword, setUsePassword] = useState(false);
+  const [usePassword, setUsePassword] = useState(true);
   const [loading, setLoading] = useState(false);
   const [recoverVisible, setRecoverVisible] = useState(false);
   const [recoverEmail, setRecoverEmail] = useState("");
@@ -40,10 +40,6 @@ export default function Login() {
       if (list.length > 0) {
         const target = list.find((u) => u.id === selectUserId) || list[0];
         setSelectedUser(target);
-        setEmail(target.email);
-        if (selectUserId) {
-          setUsePassword(true); // Force password login on manual account switch
-        }
       }
     })();
   }, [selectUserId]);
@@ -176,53 +172,7 @@ export default function Login() {
           </View>
         </LinearGradient>
 
-        {/* Profiles section if users exist */}
-        {users.length > 0 && (
-          <View style={{ marginBottom: 24 }}>
-            <Text style={[styles.sectionLabel, { color: theme.colors.textMuted, fontFamily: theme.fonts.medium }]}>
-              Select Profile
-            </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
-              {users.map((u) => {
-                const isSelected = selectedUser?.id === u.id;
-                return (
-                  <Pressable
-                    key={u.id}
-                    onPress={() => {
-                      setSelectedUser(u);
-                      setEmail(u.email);
-                      setPin("");
-                      setPassword("");
-                      setUsePassword(false);
-                    }}
-                    style={[
-                      styles.profileCard,
-                      {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: isSelected ? theme.colors.primary : theme.colors.border,
-                      },
-                    ]}
-                  >
-                    <View style={[styles.avatar, { backgroundColor: theme.colors.primary + (isSelected ? "22" : "11") }]}>
-                      <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 16 }}>
-                        {u.name.slice(0, 2).toUpperCase()}
-                      </Text>
-                    </View>
-                    <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 13, marginTop: 8 }} numberOfLines={1}>
-                      {u.name}
-                    </Text>
-                    <Text style={{ color: theme.colors.textMuted, fontFamily: theme.fonts.body, fontSize: 10 }} numberOfLines={1}>
-                      {u.email}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-              
-            </ScrollView>
-          </View>
-        )}
-
-        {/* Login Form */}
+        {/* Login Form (Single Cloud Account) */}
         <View style={{ gap: 14 }}>
           {selectedUser && !usePassword ? (
             // Secure quick login via PIN for stored local profiles

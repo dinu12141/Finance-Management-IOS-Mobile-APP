@@ -21,6 +21,8 @@ export default function Login() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [pin, setPin] = useState("");
@@ -84,18 +86,36 @@ export default function Login() {
 
         const supa = getSupabaseClient();
         if (supa) {
-          const { data: supaAuth, error: supaErr } = await supa.auth.signInWithPassword({
-            email: targetEmail,
-            password,
-          });
-          if (supaErr || !supaAuth.user) {
-            throw new Error(supaErr?.message || "Invalid Supabase Cloud credentials.");
+          let supaUser: any = null;
+          if (authMode === "signup") {
+            const { data: signUpData, error: signUpErr } = await supa.auth.signUp({
+              email: targetEmail,
+              password,
+              options: { data: { full_name: fullName.trim() || "LendBook User" } },
+            });
+            if (signUpErr) throw new Error(signUpErr.message);
+            if (!signUpData.session) {
+              Alert.alert("Account Created", "Please verify your email, then sign in with your password.");
+              setAuthMode("signin");
+              setLoading(false);
+              return;
+            }
+            supaUser = signUpData.user;
+          } else {
+            const { data: supaAuth, error: supaErr } = await supa.auth.signInWithPassword({
+              email: targetEmail,
+              password,
+            });
+            if (supaErr || !supaAuth.user) {
+              throw new Error(supaErr?.message || "Invalid Supabase Cloud credentials.");
+            }
+            supaUser = supaAuth.user;
           }
 
           let localUser = users.find((u) => u.email.toLowerCase() === targetEmail.toLowerCase()) || null;
           if (!localUser) {
             localUser = await authService.registerUser(
-              (supaAuth.user.user_metadata?.full_name as string) || "LendBook Admin",
+              fullName.trim() || (supaUser?.user_metadata?.full_name as string) || "LendBook User",
               targetEmail,
               password,
               "1234"
@@ -204,8 +224,17 @@ export default function Login() {
               </Pressable>
             </View>
           ) : (
-            // Full Cloud email & password login (always editable)
+            // Full Cloud email & password login / signup
             <View style={{ gap: 14 }}>
+              {authMode === "signup" && (
+                <FormField
+                  label="Full Name"
+                  placeholder="e.g. Kasun Perera"
+                  value={fullName}
+                  onChangeText={setFullName}
+                  testID="login-fullname"
+                />
+              )}
               <FormField
                 label="Cloud Email"
                 placeholder="e.g. admin@lendbook.lk"
@@ -235,12 +264,22 @@ export default function Login() {
               />
 
               <PrimaryButton
-                title={loading ? "Authenticating..." : "Unlock Dashboard"}
-                icon="lock-open"
+                title={loading ? "Please wait..." : authMode === "signup" ? "Create Cloud Account" : "Sign In"}
+                icon={authMode === "signup" ? "person-add-outline" : "lock-open"}
                 onPress={handleLogin}
                 disabled={loading}
                 testID="login-submit"
               />
+
+              <Pressable
+                onPress={() => setAuthMode(authMode === "signin" ? "signup" : "signin")}
+                style={{ marginTop: 4, alignItems: "center" }}
+                testID="toggle-auth-mode"
+              >
+                <Text style={{ color: theme.colors.primary, fontFamily: theme.fonts.headingSemi, fontSize: 13.5 }}>
+                  {authMode === "signin" ? "New user? Create Cloud Account" : "Already have an account? Sign In"}
+                </Text>
+              </Pressable>
 
               {selectedUser && (
                 <Pressable onPress={() => setUsePassword(false)} style={{ marginTop: 8, alignItems: "center" }}>

@@ -1456,17 +1456,22 @@ export default function App() {
                           disabled={waSending === "agr"}
                           onClick={async () => {
                             setWaSending("agr");
-                            const pdfBase64 = await htmlToPdfBase64(
-                              getLetterheadAgreementHtml(activeLoanFile, accName, false)
-                            );
-                            const res = await sendWhatsAppPdfDirect({
-                              phone: c.whatsapp_number || c.phone || "",
-                              fileName: `Loan_Agreement_${activeLoanFile.agreement_no}.pdf`,
-                              caption: `Dear ${c.full_name || "Customer"},\n\nPlease find attached your official *Loan Agreement (${activeLoanFile.agreement_no})* for Loan *${activeLoanFile.loan_no}* (LKR ${Number(activeLoanFile.principal || 0).toLocaleString()} @ ${activeLoanFile.interest_rate}% ${activeLoanFile.interest_type}).\n\nThank you — LendBook`,
-                              pdfBase64,
-                            });
-                            setWaSending(null);
-                            notify(res.message, res.ok ? "ok" : "err");
+                            try {
+                              const pdfBase64 = await htmlToPdfBase64(
+                                getLetterheadAgreementHtml(activeLoanFile, accName, false)
+                              );
+                              const res = await sendWhatsAppPdfDirect({
+                                phone: c.whatsapp_number || c.phone || "",
+                                fileName: `Loan_Agreement_${activeLoanFile.agreement_no}.pdf`,
+                                caption: `Dear ${c.full_name || "Customer"},\n\nPlease find attached your official *Loan Agreement (${activeLoanFile.agreement_no})* for Loan *${activeLoanFile.loan_no}* (LKR ${Number(activeLoanFile.principal || 0).toLocaleString()} @ ${activeLoanFile.interest_rate}% ${activeLoanFile.interest_type}).\n\nThank you — LendBook`,
+                                pdfBase64,
+                              });
+                              notify(res.message, res.ok ? "ok" : "err");
+                            } catch (e: any) {
+                              notify(e?.message || "Failed to send WhatsApp PDF", "err");
+                            } finally {
+                              setWaSending(null);
+                            }
                           }}
                         >
                           <Send size={13} /> {waSending === "agr" ? "Sending..." : "WhatsApp"}
@@ -1511,17 +1516,22 @@ export default function App() {
                             disabled={waSending === "inv"}
                             onClick={async () => {
                               setWaSending("inv");
-                              const pdfBase64 = await htmlToPdfBase64(
-                                getLetterheadInvoiceHtml(activeLoanFile, accName, false)
-                              );
-                              const res = await sendWhatsAppPdfDirect({
-                                phone: c.whatsapp_number || c.phone || "",
-                                fileName: `Settlement_Invoice_${activeLoanFile.invoice_no}.pdf`,
-                                caption: `Dear ${c.full_name || "Customer"},\n\nYour Loan *${activeLoanFile.loan_no}* has been settled. Attached is your official *Settlement Invoice (${activeLoanFile.invoice_no})* for LKR ${loanCalc.totalSettlement.toLocaleString()}.\n\nThank you — LendBook`,
-                                pdfBase64,
-                              });
-                              setWaSending(null);
-                              notify(res.message, res.ok ? "ok" : "err");
+                              try {
+                                const pdfBase64 = await htmlToPdfBase64(
+                                  getLetterheadInvoiceHtml(activeLoanFile, accName, false)
+                                );
+                                const res = await sendWhatsAppPdfDirect({
+                                  phone: c.whatsapp_number || c.phone || "",
+                                  fileName: `Settlement_Invoice_${activeLoanFile.invoice_no}.pdf`,
+                                  caption: `Dear ${c.full_name || "Customer"},\n\nYour Loan *${activeLoanFile.loan_no}* has been settled. Attached is your official *Settlement Invoice (${activeLoanFile.invoice_no})* for LKR ${loanCalc.totalSettlement.toLocaleString()}.\n\nThank you — LendBook`,
+                                  pdfBase64,
+                                });
+                                notify(res.message, res.ok ? "ok" : "err");
+                              } catch (e: any) {
+                                notify(e?.message || "Failed to send WhatsApp PDF", "err");
+                              } finally {
+                                setWaSending(null);
+                              }
                             }}
                           >
                             <Send size={13} /> {waSending === "inv" ? "Sending..." : "WhatsApp"}

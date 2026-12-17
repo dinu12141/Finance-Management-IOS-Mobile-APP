@@ -147,26 +147,26 @@ export async function htmlToPdfBase64(html: string): Promise<string> {
 
   try {
     const canvas = await html2canvas(container, {
-      scale: 2,
+      scale: 1.4,
       useCORS: true,
       backgroundColor: "#ffffff",
       width: 794,
     });
-    const imgData = canvas.toDataURL("image/png");
-    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const imgData = canvas.toDataURL("image/jpeg", 0.85);
+    const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
     const imgH = (canvas.height * pageW) / canvas.width;
 
     let heightLeft = imgH;
     let position = 0;
-    doc.addImage(imgData, "PNG", 0, position, pageW, imgH);
+    doc.addImage(imgData, "JPEG", 0, position, pageW, imgH, undefined, "FAST");
     heightLeft -= pageH;
 
     while (heightLeft > 20) {
       position -= pageH;
       doc.addPage();
-      doc.addImage(imgData, "PNG", 0, position, pageW, imgH);
+      doc.addImage(imgData, "JPEG", 0, position, pageW, imgH, undefined, "FAST");
       heightLeft -= pageH;
     }
 

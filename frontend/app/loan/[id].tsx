@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, Alert, Pressable, TextInput } from "react-native";
+import React, { useMemo, useRef, useState } from "react";
+import { View, Text, StyleSheet, ScrollView, Alert, Pressable, TextInput, Modal, Platform } from "react-native";
 import { Image } from "expo-image";
 import { useLocalSearchParams, router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -11,7 +11,8 @@ import { Currency } from "@/src/components/Currency";
 import { StatusBadge } from "@/src/components/StatusBadge";
 import { PrimaryButton } from "@/src/components/PrimaryButton";
 import { summarizeLoan } from "@/src/services/interest";
-import { dispatchAgreementOneClick, generateAndShareDocumentPDF } from "@/src/services/agreementDispatch";
+import { dispatchAgreementOneClick, downloadDocumentPdfWeb, generateAndShareDocumentPDF } from "@/src/services/agreementDispatch";
+import { notifyUser } from "@/src/services/whatsappService";
 
 export default function LoanDetail() {
   const theme = useTheme();
@@ -23,6 +24,15 @@ export default function LoanDetail() {
   const ps = useMemo(() => payments.filter((p) => p.loanId === id), [payments, id]);
   const summary = loan ? summarizeLoan(loan, ps) : null;
   const [targetSettleDate, setTargetSettleDate] = useState(new Date().toISOString().slice(0, 10));
+  const [waBusy, setWaBusy] = useState(false);
+  const [actionNotice, setActionNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [docPreview, setDocPreview] = useState<{
+    docType: "agreement" | "disbursement_receipt" | "settlement_invoice";
+    html: string;
+    title: string;
+    fileName: string;
+  } | null>(null);
+  const iframeRef = useRef<any>(null);
 
   const dateCalc = useMemo(() => {
     if (!loan) return { days: 1, interest: 0, total: 0 };
@@ -163,25 +173,46 @@ export default function LoanDetail() {
           </Text>
           <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
             <Pressable
+              disabled={waBusy}
               onPress={async () => {
-                if (!cust) return;
-                const ok = await dispatchAgreementOneClick({ channel: "whatsapp", loan, customer: cust, currency: settings.currencyCode });
-                if (ok) {
-                  await db.saveLoan({ ...loan, agreementStatus: "sent_whatsapp", agreementSentAt: new Date().toISOString() });
-                  await refresh();
+                if (!cust) {
+                  notifyUser("Customer Missing", "Customer record not found for this loan.");
+                  return;
+                }
+                setWaBusy(true);
+                setActionNotice(null);
+                try {
+                  const ok = await dispatchAgreementOneClick({ channel: "whatsapp", loan, customer: cust, currency: settings.currencyCode });
+                  if (ok) {
+                    await db.saveLoan({ ...loan, agreementStatus: "sent_whatsapp", agreementSentAt: new Date().toISOString() });
+                    await refresh();
+                    setActionNotice({ ok: true, text: `WhatsApp Agreement PDF sent to ${cust.whatsappNumber || cust.phone}` });
+                  } else {
+                    setActionNotice({ ok: false, text: "WhatsApp send failed. Check customer number or WhatsApp API connection." });
+                  }
+                } finally {
+                  setWaBusy(false);
                 }
               }}
-              style={{ flex: 1, backgroundColor: "#10B981", paddingVertical: 10, borderRadius: 10, alignItems: "center" }}
+              style={{ flex: 1, backgroundColor: waBusy ? "#059669" : "#10B981", opacity: waBusy ? 0.75 : 1, paddingVertical: 10, borderRadius: 10, alignItems: "center" }}
             >
-              <Text style={{ color: "#fff", fontFamily: theme.fonts.headingSemi, fontSize: 12 }}>WhatsApp Agreement</Text>
+              <Text style={{ color: "#fff", fontFamily: theme.fonts.headingSemi, fontSize: 12 }}>
+                {waBusy ? "Sending..." : "WhatsApp Agreement"}
+              </Text>
             </Pressable>
             <Pressable
               onPress={async () => {
-                if (!cust) return;
+                if (!cust) {
+                  notifyUser("Customer Missing", "Customer record not found for this loan.");
+                  return;
+                }
                 const ok = await dispatchAgreementOneClick({ channel: "email", loan, customer: cust, currency: settings.currencyCode });
                 if (ok) {
                   await db.saveLoan({ ...loan, agreementStatus: "sent_email", agreementSentAt: new Date().toISOString() });
                   await refresh();
+                  setActionNotice({ ok: true, text: `Opened email draft for ${cust.email}` });
+                } else {
+                  setActionNotice({ ok: false, text: "Customer does not have an email address registered." });
                 }
               }}
               style={{ flex: 1, backgroundColor: "#3B82F6", paddingVertical: 10, borderRadius: 10, alignItems: "center" }}
@@ -191,13 +222,46 @@ export default function LoanDetail() {
           </View>
           <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
             <Pressable
-              onPress={() => cust && generateAndShareDocumentPDF({ docType: "disbursement_receipt", loan, customer: cust, payments: ps, currency: settings.currencyCode, lenderName: settings.lenderName })}
+              onPress={async () => {
+                if (!cust) {
+                  notifyUser("Customer Missing", "Customer record not found for this loan.");
+                  return;
+                }
+                const res = await generateAndShareDocumentPDF({
+                  docType: "disbursement_receipt",
+                  loan,
+                  customer: cust,
+                  payments: ps,
+                  currency: settings.currencyCode,
+                  lenderName: settings.lenderName,
+                });
+                if (res && res.html) {
+                  setDocPreview({ docType: "disbursement_receipt", ...res });
+                }
+              }}
               style={{ flex: 1, borderWidth: 1, borderColor: theme.colors.borderStrong, paddingVertical: 9, borderRadius: 10, alignItems: "center" }}
             >
               <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 12 }}>Disbursement Receipt</Text>
             </Pressable>
             <Pressable
-              onPress={() => cust && generateAndShareDocumentPDF({ docType: loan.status === "settled" ? "settlement_invoice" : "agreement", loan, customer: cust, payments: ps, currency: settings.currencyCode, lenderName: settings.lenderName })}
+              onPress={async () => {
+                if (!cust) {
+                  notifyUser("Customer Missing", "Customer record not found for this loan.");
+                  return;
+                }
+                const docType = loan.status === "settled" ? "settlement_invoice" : "agreement";
+                const res = await generateAndShareDocumentPDF({
+                  docType,
+                  loan,
+                  customer: cust,
+                  payments: ps,
+                  currency: settings.currencyCode,
+                  lenderName: settings.lenderName,
+                });
+                if (res && res.html) {
+                  setDocPreview({ docType, ...res });
+                }
+              }}
               style={{ flex: 1, borderWidth: 1, borderColor: theme.colors.borderStrong, paddingVertical: 9, borderRadius: 10, alignItems: "center" }}
             >
               <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 12 }}>
@@ -205,6 +269,23 @@ export default function LoanDetail() {
               </Text>
             </Pressable>
           </View>
+          {actionNotice ? (
+            <View
+              style={{
+                marginTop: 10,
+                paddingHorizontal: 10,
+                paddingVertical: 8,
+                borderRadius: 8,
+                backgroundColor: actionNotice.ok ? "rgba(16,185,129,0.12)" : "rgba(239,68,68,0.12)",
+                borderWidth: 1,
+                borderColor: actionNotice.ok ? "#10B981" : "#EF4444",
+              }}
+            >
+              <Text style={{ color: actionNotice.ok ? "#059669" : "#DC2626", fontSize: 12, fontFamily: theme.fonts.medium }}>
+                {actionNotice.text}
+              </Text>
+            </View>
+          ) : null}
           <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.colors.border }}>
             <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>
               Settlement Calculation (Date-Based)
@@ -280,6 +361,84 @@ export default function LoanDetail() {
           </>
         ) : null}
       </ScrollView>
+
+      <Modal visible={Boolean(docPreview)} animationType="slide" onRequestClose={() => setDocPreview(null)}>
+        <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: Platform.OS === "web" ? 12 : 44 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingHorizontal: 16,
+              paddingBottom: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: theme.colors.border,
+            }}
+          >
+            <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.headingSemi, fontSize: 15, flex: 1 }} numberOfLines={1}>
+              {docPreview?.title || "Document Preview"}
+            </Text>
+            <Pressable
+              onPress={() => setDocPreview(null)}
+              style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: theme.colors.surface }}
+            >
+              <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 13 }}>Close</Text>
+            </Pressable>
+          </View>
+
+          <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
+            {Platform.OS === "web" && docPreview
+              ? React.createElement("iframe", {
+                  ref: iframeRef,
+                  srcDoc: docPreview.html,
+                  title: docPreview.title,
+                  style: { width: "100%", height: "100%", border: "none", backgroundColor: "#FFFFFF" },
+                })
+              : null}
+          </View>
+
+          <View
+            style={{
+              flexDirection: "row",
+              gap: 10,
+              padding: 16,
+              borderTopWidth: 1,
+              borderTopColor: theme.colors.border,
+              backgroundColor: theme.colors.surface,
+            }}
+          >
+            <Pressable
+              onPress={async () => {
+                if (!docPreview || !cust) return;
+                await downloadDocumentPdfWeb({
+                  docType: docPreview.docType,
+                  loan,
+                  customer: cust,
+                  payments: ps,
+                  currency: settings.currencyCode,
+                  lenderName: settings.lenderName,
+                });
+              }}
+              style={{ flex: 1, backgroundColor: "#10B981", paddingVertical: 12, borderRadius: 12, alignItems: "center" }}
+            >
+              <Text style={{ color: "#fff", fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>Download PDF</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                try {
+                  iframeRef.current?.contentWindow?.focus?.();
+                  iframeRef.current?.contentWindow?.print?.();
+                } catch {
+                  if (typeof window !== "undefined") window.print();
+                }
+              }}
+              style={{ flex: 1, backgroundColor: "#3B82F6", paddingVertical: 12, borderRadius: 12, alignItems: "center" }}
+            >
+              <Text style={{ color: "#fff", fontFamily: theme.fonts.headingSemi, fontSize: 13 }}>Print / Save PDF</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

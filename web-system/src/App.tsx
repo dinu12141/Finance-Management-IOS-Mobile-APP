@@ -192,7 +192,7 @@ export default function App() {
       });
     };
     poll();
-    const id = setInterval(poll, 12000);
+    const id = setInterval(poll, 30000);
     return () => {
       alive = false;
       clearInterval(id);

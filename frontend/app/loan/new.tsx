@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Alert, Pressable } from "react-native";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
+import { optimizePickedImage } from "@/src/utils/imageOptimizer";
 import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/src/theme";
@@ -57,7 +58,7 @@ export default function NewLoan() {
         base64: false,
       });
       if (!res.canceled && res.assets?.[0]) {
-        setAgreementPhoto(res.assets[0].uri);
+        setAgreementPhoto(await optimizePickedImage(res.assets[0].uri));
       }
     } catch {
       // No-op on web if picker not available

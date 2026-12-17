@@ -99,14 +99,44 @@ function formatStamp(d = new Date()): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
 }
 
+async function compressJsonLossless(jsonText: string): Promise<{ blob: Blob; ext: "json.gz" | "json"; contentType: string }> {
+  if (typeof CompressionStream !== "undefined") {
+    try {
+      const stream = new Blob([jsonText]).stream().pipeThrough(new CompressionStream("gzip"));
+      const compressed = await new Response(stream).blob();
+      return {
+        blob: new Blob([compressed], { type: "application/gzip" }),
+        ext: "json.gz",
+        contentType: "application/gzip",
+      };
+    } catch {
+      // fallback below
+    }
+  }
+  return {
+    blob: new Blob([jsonText], { type: "application/json" }),
+    ext: "json",
+    contentType: "application/json",
+  };
+}
+
+export async function readBackupBlobText(blob: Blob, fileName = ""): Promise<string> {
+  const isGz = fileName.endsWith(".gz") || blob.type === "application/gzip" || blob.type === "application/x-gzip";
+  if (isGz && typeof DecompressionStream !== "undefined") {
+    const stream = blob.stream().pipeThrough(new DecompressionStream("gzip"));
+    return await new Response(stream).text();
+  }
+  return await blob.text();
+}
+
 export async function uploadCloudBackup(userId: string, userEmail: string, prefix = "manual"): Promise<{ fileName: string; path: string; payload: LendBookBackupPayload }> {
   const payload = await createBackupPayload(userId, userEmail);
-  const fileName = `lendbook-${prefix}-${formatStamp()}.json`;
+  const { blob, ext, contentType } = await compressJsonLossless(JSON.stringify(payload));
+  const fileName = `lendbook-${prefix}-${formatStamp()}.${ext}`;
   const path = `backups/${userId}/${fileName}`;
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
 
   const { error } = await supabase.storage.from(BACKUP_BUCKET).upload(path, blob, {
-    contentType: "application/json",
+    contentType,
     upsert: true,
   });
 
@@ -149,7 +179,7 @@ export async function listCloudBackups(userId: string): Promise<CloudBackupItem[
   }
 
   return (data || [])
-    .filter((f) => f.name.endsWith(".json"))
+    .filter((f) => f.name.endsWith(".json") || f.name.endsWith(".json.gz"))
     .map((f) => ({
       name: f.name,
       path: `${folder}/${f.name}`,
@@ -175,8 +205,8 @@ export async function deleteCloudBackup(path: string) {
 
 export async function downloadLocalJsonBackup(userId: string, userEmail: string): Promise<LendBookBackupPayload> {
   const payload = await createBackupPayload(userId, userEmail);
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  triggerBlobDownload(blob, `lendbook-backup-${formatStamp()}.json`);
+  const { blob, ext } = await compressJsonLossless(JSON.stringify(payload));
+  triggerBlobDownload(blob, `lendbook-backup-${formatStamp()}.${ext}`);
   return payload;
 }
 
@@ -247,7 +277,7 @@ export async function restoreFromCloudSnapshot(
   if (error || !data) {
     throw new Error(error?.message || "Could not download cloud snapshot.");
   }
-  const text = await data.text();
+  const text = await readBackupBlobText(data, path);
   return restoreFromBackupJson(text, onProgress);
 }
 

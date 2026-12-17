@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { optimizeFileForUpload } from "./fileOptimizer";
 import { exportToExcel, exportToPDF, ExportColumn } from "./exportUtils";
 import {
   openLetterheadAgreement,
@@ -29,6 +30,7 @@ import {
   getLastAutoBackupAt,
   isAutoBackupEnabled,
   listCloudBackups,
+  readBackupBlobText,
   restoreFromBackupJson,
   restoreFromCloudSnapshot,
   runAutoBackupIfDue,
@@ -414,10 +416,14 @@ export default function App() {
   };
 
   const uploadDocFile = async (file: File, folder: string): Promise<string> => {
+    const optimized = await optimizeFileForUpload(file);
     if (session?.user?.id) {
-      const ext = file.name.split(".").pop() || "bin";
+      const ext = optimized.name.split(".").pop() || "bin";
       const path = `${session.user.id}/${folder}/${Date.now()}.${ext}`;
-      const { error } = await supabase.storage.from("finance-docs").upload(path, file, { upsert: true });
+      const { error } = await supabase.storage.from("finance-docs").upload(path, optimized, {
+        contentType: optimized.type || undefined,
+        upsert: true,
+      });
       if (!error) {
         const { data } = await supabase.storage.from("finance-docs").createSignedUrl(path, 60 * 60 * 24 * 365);
         if (data?.signedUrl) return data.signedUrl;
@@ -426,7 +432,7 @@ export default function App() {
     return await new Promise((resolve) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result || ""));
-      reader.readAsDataURL(file);
+      reader.readAsDataURL(optimized);
     });
   };
 
@@ -2784,7 +2790,7 @@ export default function App() {
                     <Upload size={14} /> {backupBusy === "restore" ? "Restoring..." : "Select JSON Backup & Restore"}
                     <input
                       type="file"
-                      accept=".json,application/json"
+                      accept=".json,.gz,.json.gz,application/json,application/gzip"
                       style={{ display: "none" }}
                       disabled={!!backupBusy}
                       onChange={async (e) => {
@@ -2794,7 +2800,7 @@ export default function App() {
                         if (!window.confirm(`Restore records from "${file.name}"? Existing matching IDs will be updated.`)) return;
                         setBackupBusy("restore");
                         try {
-                          const text = await file.text();
+                          const text = await readBackupBlobText(file, file.name);
                           const res = await restoreFromBackupJson(text, (m) => notify(m));
                           await loadAll();
                           if (res.ok) {

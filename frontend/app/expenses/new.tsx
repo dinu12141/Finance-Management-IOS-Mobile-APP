@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, Alert, Pressable, Image } from "rea
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { optimizePickedImage } from "@/src/utils/imageOptimizer";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
@@ -50,7 +51,8 @@ export default function NewExpenseScreen() {
     });
     if (!res.canceled && res.assets[0]) {
       const asset = res.assets[0];
-      setBankSlipPhoto(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
+      const raw = asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri;
+      setBankSlipPhoto(await optimizePickedImage(raw));
     }
   };
 

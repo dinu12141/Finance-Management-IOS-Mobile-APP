@@ -56,14 +56,27 @@ export async function createMobileCloudBackup(): Promise<{ ok: boolean; message:
   };
 
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  const fileName = `lendbook-mobile-${stamp}.json`;
+  const body = JSON.stringify(payload);
+
+  let fileName = `lendbook-mobile-${stamp}.json`;
+  let contentType = "application/json";
+  let uploadData: any = typeof Blob !== "undefined" ? new Blob([body], { type: "application/json" }) : body;
+
+  if (typeof CompressionStream !== "undefined" && typeof Blob !== "undefined") {
+    try {
+      const stream = new Blob([body]).stream().pipeThrough(new CompressionStream("gzip"));
+      const gzBlob = await new Response(stream).blob();
+      fileName = `lendbook-mobile-${stamp}.json.gz`;
+      contentType = "application/gzip";
+      uploadData = new Blob([gzBlob], { type: "application/gzip" });
+    } catch {
+      // keep minified JSON fallback
+    }
+  }
+
   const path = `backups/${user.id}/${fileName}`;
-
-  const body = JSON.stringify(payload, null, 2);
-  const uploadData = typeof Blob !== "undefined" ? new Blob([body], { type: "application/json" }) : body;
-
-  const { error } = await supabase.storage.from(BACKUP_BUCKET).upload(path, uploadData as any, {
-    contentType: "application/json",
+  const { error } = await supabase.storage.from(BACKUP_BUCKET).upload(path, uploadData, {
+    contentType,
     upsert: true,
   });
 

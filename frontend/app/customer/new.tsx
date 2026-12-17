@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { View, ScrollView, KeyboardAvoidingView, Platform, Alert, Pressable, Text, StyleSheet } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { optimizePickedImage } from "@/src/utils/imageOptimizer";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/src/theme";
@@ -50,7 +51,8 @@ export default function NewCustomer() {
       quality: 0.5,
     });
     if (!r.canceled && r.assets[0]) {
-      setter(r.assets[0].base64 ? `data:image/jpeg;base64,${r.assets[0].base64}` : r.assets[0].uri);
+      const raw = r.assets[0].base64 ? `data:image/jpeg;base64,${r.assets[0].base64}` : r.assets[0].uri;
+      setter(await optimizePickedImage(raw));
     }
   }
 

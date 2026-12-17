@@ -200,7 +200,7 @@ export async function sendWhatsAppTextDirect(params: {
   }
 }
 
-export async function getWhatsAppInstanceStatus(): Promise<{ connected: boolean; state: string; qrBase64?: string; message?: string }> {
+export async function getWhatsAppInstanceStatus(fetchQr = true): Promise<{ connected: boolean; state: string; qrBase64?: string; pairingCode?: string; message?: string }> {
   const cfg = getWhatsAppConfig();
   try {
     const stateRes = await fetch(`${cfg.apiUrl}/instance/connectionState/${encodeURIComponent(cfg.instanceName)}`, {
@@ -211,6 +211,9 @@ export async function getWhatsAppInstanceStatus(): Promise<{ connected: boolean;
       const state = sData?.instance?.state || "close";
       if (state === "open") {
         return { connected: true, state };
+      }
+      if (!fetchQr) {
+        return { connected: false, state };
       }
     } else if (stateRes.status === 404) {
       // Create instance automatically
@@ -233,6 +236,7 @@ export async function getWhatsAppInstanceStatus(): Promise<{ connected: boolean;
       connected: false,
       state: "connecting",
       qrBase64: qrData?.base64 || undefined,
+      pairingCode: qrData?.pairingCode || undefined,
     };
   } catch (err: any) {
     return { connected: false, state: "offline", message: err?.message || "WhatsApp API offline" };

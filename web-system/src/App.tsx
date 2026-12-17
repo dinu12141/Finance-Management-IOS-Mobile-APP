@@ -186,13 +186,21 @@ export default function App() {
   useEffect(() => {
     if (page !== "whatsapp") return;
     let alive = true;
-    const poll = () => {
-      getWhatsAppInstanceStatus().then((st) => {
-        if (alive) setWaStatus(st);
+    // Fetch QR once on tab open
+    getWhatsAppInstanceStatus(true).then((st) => {
+      if (alive) setWaStatus(st);
+    });
+    // Poll connectionState ONLY (do not regenerate QR every few seconds while user scans)
+    const id = setInterval(() => {
+      getWhatsAppInstanceStatus(false).then((st) => {
+        if (!alive) return;
+        setWaStatus((prev) =>
+          st.connected
+            ? st
+            : { ...st, qrBase64: st.qrBase64 || prev?.qrBase64 }
+        );
       });
-    };
-    poll();
-    const id = setInterval(poll, 30000);
+    }, 10000);
     return () => {
       alive = false;
       clearInterval(id);

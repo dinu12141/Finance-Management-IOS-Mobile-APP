@@ -13,6 +13,7 @@ import {
 } from "./documentTemplates";
 import {
   buildDocumentPdfBase64,
+  htmlToPdfBase64,
   sendWhatsAppPdfDirect,
   getWhatsAppConfig,
   saveWhatsAppConfig,
@@ -1455,23 +1456,9 @@ export default function App() {
                           disabled={waSending === "agr"}
                           onClick={async () => {
                             setWaSending("agr");
-                            const pdfBase64 = buildDocumentPdfBase64({
-                              title: "Loan Agreement",
-                              subtitle: `Official Agreement • ${activeLoanFile.agreement_no}`,
-                              refNo: `${activeLoanFile.loan_no} / ${activeLoanFile.agreement_no}`,
-                              rows: [
-                                ["Customer Name", c.full_name || "-"],
-                                ["Phone / WhatsApp", c.whatsapp_number || c.phone || "-"],
-                                ["NIC / ID", c.nic_number || "-"],
-                                ["Loan Number", activeLoanFile.loan_no || "-"],
-                                ["Agreement No", activeLoanFile.agreement_no || "-"],
-                                ["Principal Amount", `LKR ${Number(activeLoanFile.principal || 0).toLocaleString()}`],
-                                ["Interest Rate", `${activeLoanFile.interest_rate}% (${activeLoanFile.interest_type})`],
-                                ["Disbursement Account", accName],
-                                ["Start Date", new Date(activeLoanFile.start_date || activeLoanFile.created_at).toLocaleDateString()],
-                              ],
-                              footerNote: "Please review your Loan Agreement attached. Reply to confirm acceptance.",
-                            });
+                            const pdfBase64 = await htmlToPdfBase64(
+                              getLetterheadAgreementHtml(activeLoanFile, accName, false)
+                            );
                             const res = await sendWhatsAppPdfDirect({
                               phone: c.whatsapp_number || c.phone || "",
                               fileName: `Loan_Agreement_${activeLoanFile.agreement_no}.pdf`,
@@ -1524,21 +1511,9 @@ export default function App() {
                             disabled={waSending === "inv"}
                             onClick={async () => {
                               setWaSending("inv");
-                              const pdfBase64 = buildDocumentPdfBase64({
-                                title: "Settlement Invoice",
-                                subtitle: `Official Paid Invoice • ${activeLoanFile.invoice_no}`,
-                                refNo: `${activeLoanFile.invoice_no} / ${activeLoanFile.loan_no}`,
-                                rows: [
-                                  ["Customer Name", c.full_name || "-"],
-                                  ["Loan Number", activeLoanFile.loan_no || "-"],
-                                  ["Invoice No", activeLoanFile.invoice_no || "-"],
-                                  ["Principal", `LKR ${Number(activeLoanFile.principal || 0).toLocaleString()}`],
-                                  ["Interest Accrued", `LKR ${loanCalc.accruedInterest.toLocaleString()}`],
-                                  ["Total Settlement", `LKR ${loanCalc.totalSettlement.toLocaleString()}`],
-                                  ["Status", "SETTLED"],
-                                ],
-                                footerNote: "Thank you for settling your loan with LendBook Financial Services.",
-                              });
+                              const pdfBase64 = await htmlToPdfBase64(
+                                getLetterheadInvoiceHtml(activeLoanFile, accName, false)
+                              );
                               const res = await sendWhatsAppPdfDirect({
                                 phone: c.whatsapp_number || c.phone || "",
                                 fileName: `Settlement_Invoice_${activeLoanFile.invoice_no}.pdf`,

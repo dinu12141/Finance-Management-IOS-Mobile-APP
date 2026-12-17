@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import html2canvas from "html2canvas";
 
 export interface WhatsAppApiConfig {
   apiUrl: string;
@@ -124,6 +125,56 @@ export function buildDocumentPdfBase64(params: {
 
   const dataUri = doc.output("datauristring");
   return dataUri.split(",")[1] || "";
+}
+
+export async function htmlToPdfBase64(html: string): Promise<string> {
+  const styleMatch = html.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+  const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  const css = styleMatch ? styleMatch[1] : "";
+  const bodyHtml = bodyMatch ? bodyMatch[1] : html;
+
+  const container = document.createElement("div");
+  container.style.position = "fixed";
+  container.style.left = "-99999px";
+  container.style.top = "0";
+  container.style.width = "794px";
+  container.style.background = "#ffffff";
+  container.style.color = "#0F172A";
+  container.style.padding = "28px";
+  container.style.boxSizing = "border-box";
+  container.innerHTML = `<style>${css.replace(/body\s*\{/g, ".pdf-root {")}</style><div class="pdf-root">${bodyHtml}</div>`;
+  document.body.appendChild(container);
+
+  try {
+    const canvas = await html2canvas(container, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: "#ffffff",
+      width: 794,
+    });
+    const imgData = canvas.toDataURL("image/png");
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const imgH = (canvas.height * pageW) / canvas.width;
+
+    let heightLeft = imgH;
+    let position = 0;
+    doc.addImage(imgData, "PNG", 0, position, pageW, imgH);
+    heightLeft -= pageH;
+
+    while (heightLeft > 20) {
+      position -= pageH;
+      doc.addPage();
+      doc.addImage(imgData, "PNG", 0, position, pageW, imgH);
+      heightLeft -= pageH;
+    }
+
+    const dataUri = doc.output("datauristring");
+    return dataUri.split(",")[1] || "";
+  } finally {
+    document.body.removeChild(container);
+  }
 }
 
 export async function sendWhatsAppPdfDirect(params: {

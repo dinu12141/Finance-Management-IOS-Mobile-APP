@@ -21,6 +21,21 @@ import {
   resetWhatsAppInstance,
 } from "./whatsappService";
 import {
+  CloudBackupItem,
+  deleteCloudBackup,
+  downloadCloudBackup,
+  downloadFullExcelBackup,
+  downloadLocalJsonBackup,
+  getLastAutoBackupAt,
+  isAutoBackupEnabled,
+  listCloudBackups,
+  restoreFromBackupJson,
+  restoreFromCloudSnapshot,
+  runAutoBackupIfDue,
+  setAutoBackupEnabled,
+  uploadCloudBackup,
+} from "./backupService";
+import {
   LayoutDashboard,
   Users,
   FileText,
@@ -47,6 +62,10 @@ import {
   Calculator,
   FileCheck2,
   Search,
+  HardDrive,
+  RefreshCw,
+  Trash2,
+  Upload,
 } from "lucide-react";
 
 function ReportToolbar<T>({
@@ -129,7 +148,7 @@ function KpiStrip({
   );
 }
 
-type Page = "dashboard" | "customers" | "loans" | "lenders" | "accounts" | "expenses" | "assets" | "whatsapp";
+type Page = "dashboard" | "customers" | "loans" | "lenders" | "accounts" | "expenses" | "assets" | "whatsapp" | "backup";
 
 const PAGE_LABELS: Record<Page, string> = {
   dashboard: "Dashboard & P&L",
@@ -140,6 +159,7 @@ const PAGE_LABELS: Record<Page, string> = {
   expenses: "Expenses",
   assets: "Assets & Plans",
   whatsapp: "WhatsApp Connect",
+  backup: "Backup & Storage",
 };
 
 export default function App() {
@@ -243,6 +263,40 @@ export default function App() {
   const [previewDoc, setPreviewDoc] = useState<{ title: string; kind: "image" | "frame" | "html"; content: string } | null>(null);
   const [loanSettleDate, setLoanSettleDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [borrowedSettleDate, setBorrowedSettleDate] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [cloudBackups, setCloudBackups] = useState<CloudBackupItem[]>([]);
+  const [backupBusy, setBackupBusy] = useState<string | null>(null);
+  const [autoBackupOn, setAutoBackupOn] = useState<boolean>(() => isAutoBackupEnabled());
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => getLastAutoBackupAt());
+
+  const refreshCloudBackups = async () => {
+    if (!session?.user?.id) return;
+    try {
+      const items = await listCloudBackups(session.user.id);
+      setCloudBackups(items);
+    } catch (err: any) {
+      notify(err?.message || "Failed loading cloud backups.", "err");
+    }
+  };
+
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    runAutoBackupIfDue(session.user.id, session.user.email || "")
+      .then((ran) => {
+        if (ran) {
+          setLastBackupAt(getLastAutoBackupAt());
+          if (page === "backup") refreshCloudBackups();
+        }
+      })
+      .catch(() => {
+        // Silent background check
+      });
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (page === "backup" && session?.user?.id) {
+      refreshCloudBackups();
+    }
+  }, [page, session?.user?.id]);
 
   const openUploadedPreview = (title: string, url: string) => {
     const isImg = String(url).startsWith("data:image") || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(String(url));
@@ -1044,6 +1098,7 @@ export default function App() {
           { id: "expenses", label: "Expenses", icon: Receipt },
           { id: "assets", label: "Assets & Plans", icon: Building2 },
           { id: "whatsapp", label: "WhatsApp Connect", icon: Send },
+          { id: "backup", label: "Backup & Storage", icon: HardDrive },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -2584,6 +2639,268 @@ export default function App() {
                       <Send size={14} /> {waSending === "test" ? "Sending..." : "Send Test PDF + Message"}
                     </button>
                   </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {page === "backup" && (
+            <>
+              <div className="toolbar-row">
+                <div>
+                  <h2 style={{ margin: 0 }}>Backup & Separate Cloud Storage</h2>
+                  <p style={{ margin: "4px 0 0", fontSize: 13, color: "#94A3B8" }}>
+                    Backups are stored in dedicated Supabase Object Storage (<code>finance-docs/backups</code>) separate from the database so your server never slows down.
+                  </p>
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={!!backupBusy}
+                    onClick={refreshCloudBackups}
+                  >
+                    <RefreshCw size={14} /> Refresh
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={!!backupBusy}
+                    onClick={async () => {
+                      if (!session?.user?.id) return;
+                      setBackupBusy("cloud");
+                      try {
+                        const res = await uploadCloudBackup(session.user.id, session.user.email || "", "manual");
+                        setLastBackupAt(res.payload.createdAt);
+                        await refreshCloudBackups();
+                        notify(`Cloud backup saved: ${res.fileName}`);
+                      } catch (err: any) {
+                        notify(err?.message || "Cloud backup failed", "err");
+                      } finally {
+                        setBackupBusy(null);
+                      }
+                    }}
+                  >
+                    <HardDrive size={14} /> {backupBusy === "cloud" ? "Backing up..." : "Backup to Cloud Now"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="kpi-grid" style={{ marginBottom: 16 }}>
+                <div className="card">
+                  <div className="kpi-label">Storage Architecture</div>
+                  <div className="kpi-val" style={{ fontSize: 16, color: "#10B981" }}>Supabase Object Storage</div>
+                  <div className="kpi-sub">Separate from Postgres DB</div>
+                </div>
+                <div className="card">
+                  <div className="kpi-label">Cloud Snapshots</div>
+                  <div className="kpi-val">{cloudBackups.length}</div>
+                  <div className="kpi-sub">Stored in finance-docs/backups</div>
+                </div>
+                <div className="card">
+                  <div className="kpi-label">Last Cloud Backup</div>
+                  <div className="kpi-val" style={{ fontSize: 15 }}>
+                    {lastBackupAt ? new Date(lastBackupAt).toLocaleString() : cloudBackups[0]?.createdAt ? new Date(cloudBackups[0].createdAt).toLocaleString() : "Never"}
+                  </div>
+                  <div className="kpi-sub">13 tables included</div>
+                </div>
+                <div className="card">
+                  <div className="kpi-label">Daily Auto-Backup</div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>
+                    <span className={`badge ${autoBackupOn ? "badge-green" : "badge-amber"}`}>
+                      {autoBackupOn ? "ENABLED (24h)" : "PAUSED"}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ padding: "4px 10px", fontSize: 12 }}
+                      onClick={() => {
+                        const next = !autoBackupOn;
+                        setAutoBackupEnabled(next);
+                        setAutoBackupOn(next);
+                        notify(next ? "Daily auto-backup enabled." : "Daily auto-backup paused.");
+                      }}
+                    >
+                      {autoBackupOn ? "Pause" : "Enable"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="workspace-split" style={{ marginBottom: 16 }}>
+                <div className="card">
+                  <h3 style={{ marginTop: 0 }}>Local & Offline Exports</h3>
+                  <p style={{ fontSize: 13, color: "#94A3B8", marginTop: 0 }}>
+                    Save a complete copy to your computer, USB drive, or Google Drive anytime.
+                  </p>
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={!!backupBusy}
+                      onClick={async () => {
+                        if (!session?.user?.id) return;
+                        setBackupBusy("json");
+                        try {
+                          await downloadLocalJsonBackup(session.user.id, session.user.email || "");
+                          notify("Full JSON backup downloaded!");
+                        } catch (err: any) {
+                          notify(err?.message || "JSON export failed", "err");
+                        } finally {
+                          setBackupBusy(null);
+                        }
+                      }}
+                    >
+                      <Download size={14} /> {backupBusy === "json" ? "Exporting..." : "Download Full JSON"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={!!backupBusy}
+                      onClick={async () => {
+                        if (!session?.user?.id) return;
+                        setBackupBusy("xlsx");
+                        try {
+                          await downloadFullExcelBackup(session.user.id, session.user.email || "");
+                          notify("Full 13-sheet Excel backup downloaded!");
+                        } catch (err: any) {
+                          notify(err?.message || "Excel export failed", "err");
+                        } finally {
+                          setBackupBusy(null);
+                        }
+                      }}
+                    >
+                      <FileSpreadsheet size={14} color="#34D399" /> {backupBusy === "xlsx" ? "Exporting..." : "Download Full Excel (.xlsx)"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="card">
+                  <h3 style={{ marginTop: 0 }}>Restore from Local Backup File</h3>
+                  <p style={{ fontSize: 13, color: "#94A3B8", marginTop: 0 }}>
+                    Upload a previously downloaded <code>lendbook-*.json</code> file to restore all records safely.
+                  </p>
+                  <label className="btn btn-secondary" style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                    <Upload size={14} /> {backupBusy === "restore" ? "Restoring..." : "Select JSON Backup & Restore"}
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      style={{ display: "none" }}
+                      disabled={!!backupBusy}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        if (!window.confirm(`Restore records from "${file.name}"? Existing matching IDs will be updated.`)) return;
+                        setBackupBusy("restore");
+                        try {
+                          const text = await file.text();
+                          const res = await restoreFromBackupJson(text, (m) => notify(m));
+                          await loadAll();
+                          if (res.ok) {
+                            notify("All tables restored successfully from local backup!");
+                          } else {
+                            notify(`Restored with warnings: ${res.errors.join("; ")}`, "err");
+                          }
+                        } catch (err: any) {
+                          notify(err?.message || "Restore failed", "err");
+                        } finally {
+                          setBackupBusy(null);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="card">
+                <h3 style={{ marginTop: 0 }}>Cloud Backup History ({cloudBackups.length})</h3>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Snapshot File</th>
+                        <th>Created</th>
+                        <th>Size</th>
+                        <th style={{ textAlign: "right" }}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {cloudBackups.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} style={{ textAlign: "center", color: "#94A3B8", padding: 24 }}>
+                            No cloud backups yet. Click "Backup to Cloud Now" above to create your first snapshot.
+                          </td>
+                        </tr>
+                      ) : (
+                        cloudBackups.map((b) => (
+                          <tr key={b.path}>
+                            <td><code style={{ fontSize: 12 }}>{b.name}</code></td>
+                            <td>{b.createdAt ? new Date(b.createdAt).toLocaleString() : "-"}</td>
+                            <td>{b.sizeBytes ? `${(b.sizeBytes / 1024).toFixed(1)} KB` : "-"}</td>
+                            <td style={{ textAlign: "right" }}>
+                              <div style={{ display: "inline-flex", gap: 6 }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  style={{ padding: "5px 10px", fontSize: 12 }}
+                                  disabled={!!backupBusy}
+                                  onClick={async () => {
+                                    try {
+                                      await downloadCloudBackup(b.path, b.name);
+                                    } catch (err: any) {
+                                      notify(err?.message || "Download failed", "err");
+                                    }
+                                  }}
+                                >
+                                  <Download size={12} /> Download
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-primary"
+                                  style={{ padding: "5px 10px", fontSize: 12 }}
+                                  disabled={!!backupBusy}
+                                  onClick={async () => {
+                                    if (!window.confirm(`Restore database from cloud snapshot "${b.name}"?`)) return;
+                                    setBackupBusy("restore");
+                                    try {
+                                      const res = await restoreFromCloudSnapshot(b.path, (m) => notify(m));
+                                      await loadAll();
+                                      notify(res.ok ? "Restored from Cloud Storage!" : `Warnings: ${res.errors.join("; ")}`, res.ok ? "ok" : "err");
+                                    } catch (err: any) {
+                                      notify(err?.message || "Cloud restore failed", "err");
+                                    } finally {
+                                      setBackupBusy(null);
+                                    }
+                                  }}
+                                >
+                                  <RefreshCw size={12} /> Restore
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  style={{ padding: "5px 10px", fontSize: 12, color: "#F87171" }}
+                                  disabled={!!backupBusy}
+                                  onClick={async () => {
+                                    if (!window.confirm(`Delete cloud snapshot "${b.name}"?`)) return;
+                                    try {
+                                      await deleteCloudBackup(b.path);
+                                      await refreshCloudBackups();
+                                      notify("Snapshot deleted.");
+                                    } catch (err: any) {
+                                      notify(err?.message || "Delete failed", "err");
+                                    }
+                                  }}
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </>

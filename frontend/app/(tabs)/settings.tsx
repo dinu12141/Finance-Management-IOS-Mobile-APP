@@ -17,6 +17,8 @@ import { generateSalt, hashPin, verifyPin } from "@/src/services/pin";
 import { rescheduleAll, ensurePermission, cancelAll } from "@/src/services/notifications";
 import { authService, UserProfile } from "@/src/services/auth";
 import { pullFromSupabase, syncLocalToSupabase } from "@/src/services/cloudSync";
+import { createMobileCloudBackup } from "@/src/services/cloudBackup";
+import { notifyUser } from "@/src/services/whatsappService";
 import { BrandTopBar, GradientBanner, SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 
 export default function Settings() {
@@ -34,6 +36,7 @@ export default function Settings() {
   const [cloudEmail, setCloudEmail] = useState("admin@lendbook.lk");
   const [cloudPass, setCloudPass] = useState("");
   const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [cloudBackingUp, setCloudBackingUp] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -476,7 +479,23 @@ export default function Settings() {
         />
       </Section>
 
-      <Section title="Data" theme={theme}>
+      <Section title="Data & Cloud Backup Storage" theme={theme}>
+        <PrimaryButton
+          title={cloudBackingUp ? "Backing up to Cloud..." : "Backup to Cloud Storage (Separate)"}
+          icon="cloud-done"
+          disabled={cloudBackingUp}
+          onPress={async () => {
+            setCloudBackingUp(true);
+            try {
+              const res = await createMobileCloudBackup();
+              notifyUser(res.ok ? "Cloud Backup Saved" : "Backup Failed", res.message);
+            } finally {
+              setCloudBackingUp(false);
+            }
+          }}
+          testID="cloud-backup"
+        />
+        <View style={{ height: 12 }} />
         <PrimaryButton title="Export backup (JSON)" icon="cloud-upload" onPress={exportBackup} variant="secondary" testID="export-backup" />
         <View style={{ height: 12 }} />
         <PrimaryButton title="Import backup file" icon="cloud-download" onPress={importBackup} variant="secondary" testID="import-backup" />

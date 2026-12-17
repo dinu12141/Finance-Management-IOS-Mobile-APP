@@ -9,7 +9,7 @@ export interface WhatsAppApiConfig {
 const STORAGE_KEY = "lendbook.whatsapp.config.v1";
 
 export function getWhatsAppConfig(): WhatsAppApiConfig {
-  const envUrl = (import.meta as any).env?.VITE_WHATSAPP_API_URL || "https://glasgow-huntington-kyle-thesaurus.trycloudflare.com";
+  const envUrl = (import.meta as any).env?.VITE_WHATSAPP_API_URL || "https://aspects-pam-tabs-gourmet.trycloudflare.com";
   const envKey = (import.meta as any).env?.VITE_WHATSAPP_API_KEY || "lendbook-wa-key-2026";
   const envInst = (import.meta as any).env?.VITE_WHATSAPP_INSTANCE || "lendbook";
 
@@ -17,8 +17,15 @@ export function getWhatsAppConfig(): WhatsAppApiConfig {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const savedUrl = String(parsed.apiUrl || "").replace(/\/+$/, "");
+      const isStaleLocalOnHttps =
+        typeof window !== "undefined" &&
+        window.location.protocol === "https:" &&
+        savedUrl.startsWith("http://localhost");
+      const isOldQuickTunnel =
+        savedUrl.includes(".trycloudflare.com") && savedUrl !== envUrl.replace(/\/+$/, "");
       return {
-        apiUrl: (parsed.apiUrl || envUrl).replace(/\/+$/, ""),
+        apiUrl: !savedUrl || isStaleLocalOnHttps || isOldQuickTunnel ? envUrl.replace(/\/+$/, "") : savedUrl,
         apiKey: parsed.apiKey || envKey,
         instanceName: parsed.instanceName || envInst,
       };

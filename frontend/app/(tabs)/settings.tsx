@@ -8,7 +8,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { Ionicons } from "@expo/vector-icons";
 
 import { router } from "expo-router";
-import { useTheme } from "@/src/theme";
+import { MOBILE_THEMES, setAppThemeId, useTheme } from "@/src/theme";
 import { useApp } from "@/src/state/AppState";
 import { db } from "@/src/db/store";
 import { FormField } from "@/src/components/FormField";
@@ -392,6 +392,39 @@ export default function Settings() {
           variant="danger"
           testID="sign-out"
         />
+      </Section>
+
+      <Section title="Color Theme & Appearance" theme={theme}>
+        <Text style={{ color: theme.colors.textSecondary, fontSize: 12.5, marginBottom: 12 }}>
+          Choose your preferred color theme for the app:
+        </Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          {MOBILE_THEMES.map((t) => {
+            const active = theme.id === t.id;
+            return (
+              <Pressable
+                key={t.id}
+                onPress={() => setAppThemeId(t.id)}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 9,
+                  borderRadius: 12,
+                  borderWidth: active ? 2 : 1,
+                  borderColor: active ? t.swatch : theme.colors.borderStrong,
+                  backgroundColor: active ? theme.colors.surfaceElevated : theme.colors.surface,
+                }}
+              >
+                <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: t.swatch }} />
+                <Text style={{ color: theme.colors.textPrimary, fontFamily: active ? theme.fonts.headingSemi : theme.fonts.medium, fontSize: 12.5 }}>
+                  {t.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </Section>
 
       <Section title="Profile" theme={theme}>

@@ -164,6 +164,16 @@ const PAGE_LABELS: Record<Page, string> = {
   backup: "Backup & Storage",
 };
 
+const WEB_THEMES = [
+  { id: "emerald-dark", label: "Emerald Dark", swatch: "#10B981" },
+  { id: "ocean-dark", label: "Ocean Blue", swatch: "#0EA5E9" },
+  { id: "royal-dark", label: "Royal Violet", swatch: "#8B5CF6" },
+  { id: "amber-dark", label: "Amber Gold", swatch: "#F59E0B" },
+  { id: "clean-light", label: "Clean Light", swatch: "#F8FAFC" },
+] as const;
+
+type WebThemeId = (typeof WEB_THEMES)[number]["id"];
+
 export default function App() {
   const [session, setSession] = useState<any>(null);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
@@ -269,6 +279,22 @@ export default function App() {
   const [backupBusy, setBackupBusy] = useState<string | null>(null);
   const [autoBackupOn, setAutoBackupOn] = useState<boolean>(() => isAutoBackupEnabled());
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => getLastAutoBackupAt());
+  const [webTheme, setWebTheme] = useState<WebThemeId>(() => {
+    try {
+      return (localStorage.getItem("lendbook.web_theme") as WebThemeId) || "emerald-dark";
+    } catch {
+      return "emerald-dark";
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", webTheme);
+    try {
+      localStorage.setItem("lendbook.web_theme", webTheme);
+    } catch {
+      // ignore
+    }
+  }, [webTheme]);
 
   const refreshCloudBackups = async () => {
     if (!session?.user?.id) return;
@@ -1148,16 +1174,31 @@ export default function App() {
               </>
             )}
           </div>
-          <button
-            type="button"
-            className="user-pill"
-            onClick={() => setShowAccountModal(true)}
-            style={{ background: "transparent", border: "none", cursor: "pointer" }}
-          >
-            <Bell size={16} color="#94A3B8" />
-            <div className="avatar">FA</div>
-            <span>Finance Admin</span>
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <div className="theme-dots" title="Change Color Theme">
+              {WEB_THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  title={t.label}
+                  aria-label={t.label}
+                  onClick={() => setWebTheme(t.id)}
+                  className={`theme-dot ${webTheme === t.id ? "active" : ""}`}
+                  style={{ background: t.swatch }}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              className="user-pill"
+              onClick={() => setShowAccountModal(true)}
+              style={{ background: "transparent", border: "none", cursor: "pointer" }}
+            >
+              <Bell size={16} color="#94A3B8" />
+              <div className="avatar">FA</div>
+              <span>Finance Admin</span>
+            </button>
+          </div>
         </header>
 
         <main className="main">

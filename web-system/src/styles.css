@@ -128,6 +128,9 @@
   --bar-inc: #059669;
   --bar-exp: #E11D48;
 }
+[data-theme="clean-light"] .badge-green { background: #D1FAE5; color: #065F46; border-color: #6EE7B7; }
+[data-theme="clean-light"] .badge-amber { background: #FEF3C7; color: #92400E; border-color: #FCD34D; }
+[data-theme="clean-light"] .badge-red { background: #FFE4E6; color: #9F1239; border-color: #FDA4AF; }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg-body); color: var(--text-primary); font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; transition: background 0.2s, color 0.2s; }

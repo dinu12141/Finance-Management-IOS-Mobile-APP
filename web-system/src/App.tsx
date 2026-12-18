@@ -68,6 +68,8 @@ import {
   RefreshCw,
   Trash2,
   Upload,
+  Sun,
+  Moon,
 } from "lucide-react";
 
 function ReportToolbar<T>({
@@ -141,7 +143,7 @@ function KpiStrip({
           )}
           <div style={{ minWidth: 0 }}>
             <div className="kpi-label">{it.label}</div>
-            <div className="kpi-val" style={{ color: it.color || "#F8FAFC" }}>{it.value}</div>
+            <div className="kpi-val" style={{ color: it.color || "var(--text-primary)" }}>{it.value}</div>
             {it.sub && <div className="kpi-sub">{it.sub}</div>}
           </div>
         </div>
@@ -281,9 +283,9 @@ export default function App() {
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => getLastAutoBackupAt());
   const [webTheme, setWebTheme] = useState<WebThemeId>(() => {
     try {
-      return (localStorage.getItem("lendbook.web_theme") as WebThemeId) || "emerald-dark";
+      return (localStorage.getItem("lendbook.web_theme") as WebThemeId) || "clean-light";
     } catch {
-      return "emerald-dark";
+      return "clean-light";
     }
   });
 
@@ -1174,7 +1176,17 @@ export default function App() {
               </>
             )}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ padding: "5px 11px", fontSize: 12 }}
+              onClick={() => setWebTheme(webTheme === "clean-light" ? "emerald-dark" : "clean-light")}
+              title={webTheme === "clean-light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
+            >
+              {webTheme === "clean-light" ? <Moon size={13} /> : <Sun size={13} color="#FBBF24" />}
+              {webTheme === "clean-light" ? "Dark Mode" : "Light Mode"}
+            </button>
             <div className="theme-dots" title="Change Color Theme">
               {WEB_THEMES.map((t) => (
                 <button
@@ -2407,10 +2419,10 @@ export default function App() {
                 </div>
                 <KpiStrip
                   items={[
-                    { label: "Total Asset Value", value: `LKR ${assets.reduce((s, a) => s + Number(a.current_value || 0), 0).toLocaleString()}`, color: "#F8FAFC" },
-                    { label: "Purchase Cost", value: `LKR ${assets.reduce((s, a) => s + Number(a.purchase_value || 0), 0).toLocaleString()}`, color: "#F8FAFC" },
-                    { label: "Capital Gain", value: `LKR ${assets.reduce((s, a) => s + (Number(a.current_value || 0) - Number(a.purchase_value || 0)), 0).toLocaleString()}`, color: "#34D399" },
-                    { label: "Properties", value: assets.filter((a) => a.asset_type === "property").length, color: "#F8FAFC" },
+                    { label: "Total Asset Value", value: `LKR ${assets.reduce((s, a) => s + Number(a.current_value || 0), 0).toLocaleString()}`, color: "var(--text-primary)" },
+                    { label: "Purchase Cost", value: `LKR ${assets.reduce((s, a) => s + Number(a.purchase_value || 0), 0).toLocaleString()}`, color: "var(--text-primary)" },
+                    { label: "Capital Gain", value: `LKR ${assets.reduce((s, a) => s + (Number(a.current_value || 0) - Number(a.purchase_value || 0)), 0).toLocaleString()}`, color: "#10B981" },
+                    { label: "Properties", value: assets.filter((a) => a.asset_type === "property").length, color: "var(--text-primary)" },
                   ]}
                 />
                 <div className="workspace-split">
@@ -2967,7 +2979,7 @@ export default function App() {
               <button type="button" className="btn btn-secondary" onClick={() => setShowAccountModal(false)}><X size={14} /></button>
             </div>
             <p style={{ fontSize: 12.5, color: "#94A3B8", marginTop: 0 }}>
-              Signed in as: <strong style={{ color: "#F8FAFC" }}>{session.user.email}</strong>
+              Signed in as: <strong style={{ color: "var(--text-primary)" }}>{session.user.email}</strong>
             </p>
             <div className="form-stack">
               <div>
@@ -3035,7 +3047,7 @@ export default function App() {
                     </button>
                   </div>
                   {waStatus && (
-                    <div style={{ padding: 10, borderRadius: 10, background: "#0F172A", border: "1px solid #334155", fontSize: 12 }}>
+                    <div style={{ padding: 10, borderRadius: 10, background: "var(--bg-input)", border: "1px solid var(--border-input)", fontSize: 12 }}>
                       <div>Status: <strong style={{ color: waStatus.connected ? "#10B981" : "#F59E0B" }}>{waStatus.state}</strong> {waStatus.message ? `(${waStatus.message})` : ""}</div>
                       {waStatus.qrBase64 && (
                         <div style={{ marginTop: 8, textAlign: "center" }}>
@@ -3081,7 +3093,7 @@ export default function App() {
             }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 18px", borderBottom: "1px solid #1E293B" }}>
-              <strong style={{ fontSize: 15, color: "#F8FAFC" }}>{previewDoc.title}</strong>
+              <strong style={{ fontSize: 15, color: "var(--text-primary)" }}>{previewDoc.title}</strong>
               <div style={{ display: "flex", gap: 8 }}>
                 {previewDoc.kind === "html" && (
                   <button

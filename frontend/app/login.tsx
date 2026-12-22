@@ -11,6 +11,7 @@ import { authService, UserProfile } from "@/src/services/auth";
 import { db } from "@/src/db/store";
 import { getSupabaseClient } from "@/src/lib/supabase";
 import { pullFromSupabase, syncLocalToSupabase } from "@/src/services/cloudSync";
+import { notifyUser } from "@/src/services/whatsappService";
 import { LinearGradient } from "expo-linear-gradient";
 import { SCREEN_GRADIENTS } from "@/src/components/GradientBanner";
 
@@ -30,6 +31,59 @@ export default function Login() {
   const [recoverEmail, setRecoverEmail] = useState("");
   const [recoverNewPass, setRecoverNewPass] = useState("");
   const [recoverNewPin, setRecoverNewPin] = useState("");
+  const [deviceBackupModal, setDeviceBackupModal] = useState(false);
+  const [deviceScan, setDeviceScan] = useState<{ keys: number; customers: number; loans: number; payments: number; json: string }>({
+    keys: 0,
+    customers: 0,
+    loans: 0,
+    payments: 0,
+    json: "{}",
+  });
+
+  function scanDeviceLocalStorage() {
+    if (Platform.OS !== "web" || typeof window === "undefined" || !window.localStorage) {
+      return;
+    }
+    const rawMap: Record<string, any> = {};
+    let customers = 0;
+    let loans = 0;
+    let payments = 0;
+
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (!k) continue;
+      if (k.includes("lend.") || k.includes("lendbook") || k.includes("auth.")) {
+        const val = window.localStorage.getItem(k);
+        if (!val) continue;
+        try {
+          const parsed = JSON.parse(val);
+          rawMap[k] = parsed;
+          if (k.includes("customers") && Array.isArray(parsed)) customers += parsed.length;
+          if (k.includes("loans") && Array.isArray(parsed)) loans += parsed.length;
+          if (k.includes("payments") && Array.isArray(parsed)) payments += parsed.length;
+        } catch {
+          rawMap[k] = val;
+        }
+      }
+    }
+
+    const payload = {
+      app: "LendBook",
+      recoveredAt: new Date().toISOString(),
+      source: "iPhone-PWA-LocalStorage",
+      counts: { customers, loans, payments },
+      storage: rawMap,
+    };
+
+    setDeviceScan({
+      keys: Object.keys(rawMap).length,
+      customers,
+      loans,
+      payments,
+      json: JSON.stringify(payload, null, 2),
+    });
+    setDeviceBackupModal(true);
+  }
 
   const { selectUserId } = useLocalSearchParams<{ selectUserId?: string }>();
 
@@ -72,12 +126,12 @@ export default function Login() {
         // Authenticating via Cloud Email & Password (single unified Supabase account)
         const targetEmail = (email || selectedUser?.email || "").trim();
         if (!targetEmail) {
-          Alert.alert("Required", "Please enter your Cloud Email.");
+          notifyUser("Required", "Please enter your Cloud Email.");
           setLoading(false);
           return;
         }
         if (!password) {
-          Alert.alert("Required", "Please enter your password.");
+          notifyUser("Required", "Please enter your password.");
           setLoading(false);
           return;
         }
@@ -264,6 +318,26 @@ export default function Login() {
               Forgot Password or PIN?
             </Text>
           </Pressable>
+
+          {Platform.OS === "web" && (
+            <Pressable
+              onPress={scanDeviceLocalStorage}
+              style={{
+                marginTop: 14,
+                paddingVertical: 10,
+                paddingHorizontal: 14,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: theme.colors.borderStrong,
+                backgroundColor: theme.colors.surfaceElevated,
+                alignItems: "center",
+              }}
+            >
+              <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.medium, fontSize: 12.5 }}>
+                Recover Old Device Data (No Login Needed)
+              </Text>
+            </Pressable>
+          )}
         </View>
 
         <Modal visible={recoverVisible} transparent animationType="fade" onRequestClose={() => setRecoverVisible(false)}>
@@ -313,6 +387,68 @@ export default function Login() {
               />
               <View style={{ height: 10 }} />
               <PrimaryButton title="Cancel" variant="ghost" onPress={() => setRecoverVisible(false)} />
+            </View>
+          </View>
+        </Modal>
+
+        <Modal visible={deviceBackupModal} transparent animationType="fade" onRequestClose={() => setDeviceBackupModal(false)}>
+          <View style={{ flex: 1, backgroundColor: "rgba(15,23,42,0.7)", justifyContent: "center", padding: 20 }}>
+            <View style={{ backgroundColor: theme.colors.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: theme.colors.border }}>
+              <Text style={{ color: theme.colors.textPrimary, fontFamily: theme.fonts.heading, fontSize: 18, marginBottom: 6 }}>
+                Device Local Data Recovery
+              </Text>
+              <Text style={{ color: theme.colors.textSecondary, fontFamily: theme.fonts.body, fontSize: 13, marginBottom: 14 }}>
+                {deviceScan.keys > 0
+                  ? `Found ${deviceScan.keys} saved keys on this iPhone (${deviceScan.customers} customers, ${deviceScan.loans} loans, ${deviceScan.payments} payments).`
+                  : "No local LendBook records were found in this browser/Home Screen app storage."}
+              </Text>
+              {deviceScan.keys > 0 && (
+                <>
+                  <PrimaryButton
+                    title="Download Backup (.json)"
+                    icon="download-outline"
+                    onPress={() => {
+                      if (typeof window === "undefined" || typeof document === "undefined") return;
+                      const blob = new Blob([deviceScan.json], { type: "application/json" });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `lendbook-iphone-recovery-${new Date().toISOString().slice(0, 10)}.json`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                      setTimeout(() => URL.revokeObjectURL(url), 4000);
+                    }}
+                  />
+                  <View style={{ height: 10 }} />
+                  <PrimaryButton
+                    title="Share / Save to Files (iPhone)"
+                    icon="share-outline"
+                    variant="secondary"
+                    onPress={async () => {
+                      try {
+                        if (typeof navigator !== "undefined" && (navigator as any).share) {
+                          const file = new File([deviceScan.json], `lendbook-iphone-recovery.json`, { type: "application/json" });
+                          if ((navigator as any).canShare?.({ files: [file] })) {
+                            await (navigator as any).share({ title: "LendBook iPhone Backup", files: [file] });
+                            return;
+                          }
+                          await (navigator as any).share({ title: "LendBook iPhone Backup", text: deviceScan.json });
+                          return;
+                        }
+                        if (typeof navigator !== "undefined" && navigator.clipboard) {
+                          await navigator.clipboard.writeText(deviceScan.json);
+                          notifyUser("Copied", "Backup JSON copied to clipboard!");
+                        }
+                      } catch {
+                        // user cancelled share
+                      }
+                    }}
+                  />
+                  <View style={{ height: 10 }} />
+                </>
+              )}
+              <PrimaryButton title="Close" variant="ghost" onPress={() => setDeviceBackupModal(false)} />
             </View>
           </View>
         </Modal>
